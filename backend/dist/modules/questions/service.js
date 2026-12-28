@@ -17,11 +17,7 @@ class QuestionService {
         return repository.reorder(questions);
     }
     async duplicate(id) {
-        const question = await repository.findById(id);
-        if (!question) {
-            throw new Error("Pregunta no encontrada");
-        }
-        return repository.duplicate(question);
+        return repository.duplicate(id);
     }
 }
 exports.QuestionService = QuestionService;

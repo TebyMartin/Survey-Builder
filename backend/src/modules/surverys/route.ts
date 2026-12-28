@@ -75,7 +75,13 @@ router.put(
   validate(builderSchema),
   controller.updateBuilder.bind(controller),
 );
-router.delete("/:id", authenticate, controller.delete.bind(controller));
+router.delete(
+  "/:id",
+  authenticate,
+  authorize("ADMIN", "EDITOR"),
+  validate(idParamSchema, "params"),
+  controller.delete.bind(controller),
+);
 router.post(
   "/:id/duplicate",
   authenticate,

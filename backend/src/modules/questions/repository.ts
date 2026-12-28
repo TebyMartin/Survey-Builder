@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { AppError } from "../../error/AppError";
 
 const prisma = new PrismaClient();
 
@@ -42,6 +43,8 @@ export class QuestionRepository {
       required?: boolean;
       description?: string;
       isRepeatable?: boolean;
+      showWhenQuestionId?: string | null;
+      showWhenValue?: string | null;
 
       compositeFields?: {
         id?: string;
@@ -70,11 +73,176 @@ export class QuestionRepository {
     const { compositeFields, ...questionData } = data;
 
     return prisma.$transaction(async (tx) => {
+      const currentQuestion = await tx.question.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          showWhenQuestionId: true,
+          showWhenValue: true,
+          section: {
+            select: {
+              id: true,
+              surveyId: true,
+            },
+          },
+        },
+      });
+
+      if (!currentQuestion) {
+        throw new AppError("Pregunta no encontrada", 404);
+      }
+
+      const hasQuestionId = Object.prototype.hasOwnProperty.call(
+        questionData,
+        "showWhenQuestionId",
+      );
+      const hasConditionValue = Object.prototype.hasOwnProperty.call(
+        questionData,
+        "showWhenValue",
+      );
+      const nextQuestionId = hasQuestionId
+        ? questionData.showWhenQuestionId
+        : currentQuestion.showWhenQuestionId;
+      const controllingQuestionChanged =
+        hasQuestionId &&
+        nextQuestionId !== currentQuestion.showWhenQuestionId;
+      const requestedConditionValue = hasConditionValue
+        ? questionData.showWhenValue
+        : controllingQuestionChanged
+          ? null
+          : currentQuestion.showWhenValue;
+      const nextConditionValue =
+        requestedConditionValue === "" ? null : requestedConditionValue;
+
+      if (nextQuestionId) {
+        const controllingQuestion = await tx.question.findFirst({
+          where: {
+            id: nextQuestionId,
+            sectionId: currentQuestion.section.id,
+          },
+          select: {
+            id: true,
+            type: true,
+            options: {
+              select: {
+                id: true,
+                value: true,
+                label: true,
+              },
+            },
+            matrixRows: {
+              select: {
+                id: true,
+                value: true,
+                label: true,
+              },
+            },
+            compositeFields: {
+              select: {
+                options: {
+                  select: {
+                    id: true,
+                    value: true,
+                    label: true,
+                  },
+                },
+              },
+            },
+          },
+        });
+
+        if (!controllingQuestion || controllingQuestion.id === id) {
+          throw new AppError(
+            "La pregunta de origen no existe o no puede ser esta misma pregunta.",
+            400,
+          );
+        }
+
+        if (nextConditionValue != null) {
+          const selectableValues = [
+            ...controllingQuestion.options,
+            ...controllingQuestion.matrixRows,
+            ...controllingQuestion.compositeFields.flatMap(
+              (field) => field.options,
+            ),
+          ].flatMap((option) =>
+            [option.id, option.value, option.label].filter(
+              (value): value is string => value != null,
+            ),
+          );
+          const requiresOptionValue =
+            controllingQuestion.type === "NPS" ||
+            controllingQuestion.options.length > 0 ||
+            controllingQuestion.matrixRows.length > 0 ||
+            controllingQuestion.compositeFields.some(
+              (field) => field.options.length > 0,
+            );
+          const isValidValue =
+            controllingQuestion.type === "NPS"
+              ? /^(?:[0-9]|10)$/.test(nextConditionValue)
+              : !requiresOptionValue ||
+                selectableValues.includes(nextConditionValue);
+
+          if (!isValidValue) {
+            throw new AppError(
+              "El valor condicional no pertenece a las opciones de la pregunta de origen.",
+              400,
+            );
+          }
+        }
+
+        const surveyQuestions = await tx.question.findMany({
+          where: {
+            sectionId: currentQuestion.section.id,
+          },
+          select: {
+            id: true,
+            showWhenQuestionId: true,
+          },
+        });
+        const conditionsByQuestionId = new Map(
+          surveyQuestions.map((question) => [
+            question.id,
+            question.showWhenQuestionId,
+          ]),
+        );
+        conditionsByQuestionId.set(id, nextQuestionId);
+
+        const visited = new Set<string>();
+        let parentId: string | null = nextQuestionId;
+
+        while (parentId) {
+          if (parentId === id || visited.has(parentId)) {
+            throw new AppError(
+              "La condición generaría una referencia circular.",
+              400,
+            );
+          }
+          visited.add(parentId);
+          parentId = conditionsByQuestionId.get(parentId) ?? null;
+        }
+      } else if (nextConditionValue != null) {
+        throw new AppError(
+          "El valor condicional requiere una pregunta de origen válida.",
+          400,
+        );
+      }
+
+      const normalizedQuestionData = {
+        ...questionData,
+        ...(!nextQuestionId || nextConditionValue === ""
+          ? { showWhenValue: null }
+          : {}),
+        ...(controllingQuestionChanged && !hasConditionValue
+          ? { showWhenValue: null }
+          : {}),
+      };
+
       const question = await tx.question.update({
         where: {
           id,
         },
-        data: questionData,
+        data: normalizedQuestionData,
       });
 
       if (compositeFields !== undefined) {
@@ -132,23 +300,69 @@ export class QuestionRepository {
           }
 
           if (field.options !== undefined) {
-            await tx.compositeFieldOption.deleteMany({
+            const currentOptions = await tx.compositeFieldOption.findMany({
               where: {
                 fieldId: savedField.id,
               },
+              orderBy: {
+                order: "asc",
+              },
             });
 
-            if (field.options.length) {
-              await tx.compositeFieldOption.createMany({
-                data: field.options.map((option) => ({
+            const retainedOptionIds = new Set(
+              field.options
+                .map((option) => option.id)
+                .filter((optionId): optionId is string => Boolean(optionId)),
+            );
+            const removedOptionIds = currentOptions
+              .filter((option) => !retainedOptionIds.has(option.id))
+              .map((option) => option.id);
+
+            if (removedOptionIds.length > 0) {
+              await tx.compositeFieldOption.deleteMany({
+                where: {
+                  id: {
+                    in: removedOptionIds,
+                  },
                   fieldId: savedField.id,
-                  label: option.label,
-                  value: option.value,
-                  isOther: option.isOther ?? false,
-                  isActive: option.isActive ?? true,
-                  order: option.order,
-                })),
+                },
               });
+            }
+
+            for (const option of field.options) {
+              if (option.id) {
+                const existingOption = currentOptions.find(
+                  (current) => current.id === option.id,
+                );
+                if (!existingOption) {
+                  throw new AppError(
+                    "Una opción compuesta no pertenece al campo que se está editando.",
+                    400,
+                  );
+                }
+
+                await tx.compositeFieldOption.update({
+                  where: { id: option.id },
+                  data: {
+                    label: option.label,
+                    value: option.value,
+                    isOther: option.isOther ?? false,
+                    isActive: option.isActive ?? true,
+                    order: option.order,
+                  },
+                });
+              } else {
+                await tx.compositeFieldOption.create({
+                  data: {
+                    fieldId: savedField.id,
+                    label: option.label,
+                    value: option.value,
+                    isOther: option.isOther ?? false,
+                    isActive: option.isActive ?? true,
+                    order: option.order,
+                  },
+                });
+              }
             }
           }
         }
@@ -178,10 +392,22 @@ export class QuestionRepository {
   }
 
   async delete(id: string) {
-    return prisma.question.delete({
-      where: {
-        id,
-      },
+    return prisma.$transaction(async (tx) => {
+      await tx.question.updateMany({
+        where: {
+          showWhenQuestionId: id,
+        },
+        data: {
+          showWhenQuestionId: null,
+          showWhenValue: null,
+        },
+      });
+
+      return tx.question.delete({
+        where: {
+          id,
+        },
+      });
     });
   }
   async reorder(
@@ -258,11 +484,58 @@ export class QuestionRepository {
       },
       include: {
         options: true,
+        matrixRows: true,
+        compositeFields: {
+          include: {
+            options: true,
+          },
+        },
+        section: {
+          select: {
+            surveyId: true,
+          },
+        },
       },
     });
   }
-  async duplicate(question: any) {
+  async duplicate(id: string) {
     return prisma.$transaction(async (tx) => {
+      const question = await tx.question.findUnique({
+        where: { id },
+        include: {
+          options: true,
+          matrixRows: true,
+          compositeFields: {
+            include: {
+              options: true,
+            },
+          },
+          section: {
+            select: {
+              surveyId: true,
+            },
+          },
+        },
+      });
+
+      if (!question) {
+        throw new AppError("Pregunta no encontrada", 404);
+      }
+
+      const controllingQuestion =
+        question.showWhenQuestionId &&
+        question.showWhenQuestionId !== question.id
+        ? await tx.question.findFirst({
+            where: {
+              id: question.showWhenQuestionId,
+              sectionId: question.sectionId,
+            },
+            select: {
+              id: true,
+            },
+          })
+        : null;
+
       await tx.question.updateMany({
         where: {
           sectionId: question.sectionId,
@@ -291,21 +564,71 @@ export class QuestionRepository {
 
           required: question.required,
           isRepeatable: question.isRepeatable,
+          description: question.description,
+          minLength: question.minLength,
+          maxLength: question.maxLength,
+          minValue: question.minValue,
+          maxValue: question.maxValue,
+          defaultValue: question.defaultValue,
+          showWhenQuestionId: controllingQuestion?.id ?? null,
+          showWhenValue: controllingQuestion
+            ? question.showWhenValue
+            : null,
 
           order: question.order + 1,
 
           options: {
-            create: question.options.map((option: any) => ({
+            create: question.options.map((option) => ({
               label: option.label,
               value: option.value,
               isOther: option.isOther,
+              isActive: option.isActive,
               order: option.order,
+            })),
+          },
+
+          matrixRows: {
+            create: question.matrixRows.map((row) => ({
+              label: row.label,
+              value: row.value,
+              order: row.order,
+            })),
+          },
+
+          compositeFields: {
+            create: question.compositeFields.map((field) => ({
+              label: field.label,
+              type: field.type,
+              placeholder: field.placeholder,
+              helpText: field.helpText,
+              minLength: field.minLength,
+              maxLength: field.maxLength,
+              minValue: field.minValue,
+              maxValue: field.maxValue,
+              defaultValue: field.defaultValue,
+              required: field.required,
+              order: field.order,
+              options: {
+                create: field.options.map((option) => ({
+                  label: option.label,
+                  value: option.value,
+                  isOther: option.isOther,
+                  isActive: option.isActive,
+                  order: option.order,
+                })),
+              },
             })),
           },
         },
 
         include: {
           options: true,
+          matrixRows: true,
+          compositeFields: {
+            include: {
+              options: true,
+            },
+          },
         },
       });
     });

@@ -6,6 +6,7 @@ import { validate } from "../../validations/validate";
 import {
   createSubmissionSchema,
   saveAnswersSchema,
+  syncOfflineSubmissionSchema,
 } from "../../validations/submission";
 import { idParamSchema } from "../../validations/common.schema";
 import { z } from "zod";
@@ -18,6 +19,13 @@ router.get(
   authenticate,
   authorize("SUPERVISOR"),
   controller.findForReview.bind(controller),
+);
+
+router.get(
+  "/admin",
+  authenticate,
+  authorize("ADMIN"),
+  controller.findForAdmin.bind(controller),
 );
 
 router.post(
@@ -43,6 +51,14 @@ router.post(
   authorize("INTERVIEWER"),
   validate(createSubmissionSchema),
   controller.create.bind(controller),
+);
+
+router.post(
+  "/sync",
+  authenticate,
+  authorize("INTERVIEWER"),
+  validate(syncOfflineSubmissionSchema),
+  controller.syncOffline.bind(controller),
 );
 
 router.patch(

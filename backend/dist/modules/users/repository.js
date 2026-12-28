@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.UsersRepository = void 0;
 const client_1 = require("@prisma/client");
+const AppError_1 = require("../../error/AppError");
 const prisma = new client_1.PrismaClient();
 class UsersRepository {
     findAll(organizationId) {
@@ -50,14 +51,15 @@ class UsersRepository {
             },
         });
     }
-    update(id, data, organizationId) {
-        return prisma.user.updateMany({
+    async update(id, data, organizationId) {
+        await prisma.user.updateMany({
             where: {
                 id,
                 organizationId,
             },
             data,
         });
+        return this.findById(id, organizationId);
     }
     desactivate(id, organizationId) {
         return prisma.user.updateMany({
@@ -82,12 +84,45 @@ class UsersRepository {
         });
     }
     async delete(id, organizationId) {
-        return prisma.user.deleteMany({
-            where: {
-                id,
-                organizationId,
-            },
-        });
+        const relatedDataMessage = "No se puede eliminar este usuario porque tiene asignaciones, encuestas creadas o revisiones asociadas. Desactívalo para conservar el historial.";
+        try {
+            return await prisma.$transaction(async (transaction) => {
+                const user = await transaction.user.findFirst({
+                    where: {
+                        id,
+                        organizationId,
+                    },
+                    select: {
+                        _count: {
+                            select: {
+                                assignments: true,
+                                createdSurveys: true,
+                                submissionReviews: true,
+                            },
+                        },
+                    },
+                });
+                if (user &&
+                    (user._count.assignments > 0 ||
+                        user._count.createdSurveys > 0 ||
+                        user._count.submissionReviews > 0)) {
+                    throw new AppError_1.AppError(relatedDataMessage, 409);
+                }
+                return transaction.user.deleteMany({
+                    where: {
+                        id,
+                        organizationId,
+                    },
+                });
+            });
+        }
+        catch (error) {
+            if (error instanceof client_1.Prisma.PrismaClientKnownRequestError &&
+                error.code === "P2003") {
+                throw new AppError_1.AppError(relatedDataMessage, 409);
+            }
+            throw error;
+        }
     }
 }
 exports.UsersRepository = UsersRepository;

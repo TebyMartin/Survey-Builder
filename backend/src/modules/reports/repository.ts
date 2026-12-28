@@ -17,7 +17,9 @@ export class ReportsRepository {
     });
 
     if (!survey) {
-      throw new Error("La encuesta no existe o no pertenece a esta organización.");
+      throw new Error(
+        "La encuesta no existe o no pertenece a esta organización.",
+      );
     }
 
     const total = await prisma.submission.count({
@@ -48,10 +50,40 @@ export class ReportsRepository {
       include: {
         answers: {
           include: {
-            question: true,
+            question: {
+              include: {
+                matrixRows: {
+                  orderBy: {
+                    order: "asc",
+                  },
+                },
+                compositeFields: {
+                  orderBy: {
+                    order: "asc",
+                  },
+                  include: {
+                    options: {
+                      orderBy: {
+                        order: "asc",
+                      },
+                    },
+                  },
+                },
+              },
+            },
             options: {
               include: {
                 questionOption: true,
+              },
+            },
+            matrixAnswers: {
+              include: {
+                row: true,
+              },
+            },
+            compositeAnswers: {
+              include: {
+                field: true,
               },
             },
           },
@@ -65,7 +97,6 @@ export class ReportsRepository {
     const submissions = await prisma.submission.findMany({
       where: {
         surveyId,
-        status: SubmissionStatus.COMPLETED,
       },
       select: {
         id: true,
@@ -134,6 +165,26 @@ export class ReportsRepository {
       },
     });
 
+    const locationSubmissions = await prisma.submission.findMany({
+      where: { surveyId },
+      select: {
+        id: true,
+        formNumber: true,
+        surveyId: true,
+        assignmentId: true,
+        interviewerId: true,
+        status: true,
+        latitude: true,
+        longitude: true,
+        completedAt: true,
+        startedAt: true,
+        interviewer: {
+          select: { id: true, firstName: true, lastName: true },
+        },
+      },
+      orderBy: [{ startedAt: "desc" }, { formNumber: "desc" }],
+    });
+
     const responsesPerDay = await prisma.$queryRaw<
       {
         date: Date;
@@ -192,20 +243,17 @@ export class ReportsRepository {
           orderBy: {
             createdAt: "asc",
           },
-
           include: {
             options: {
               include: {
                 questionOption: true,
               },
             },
-
             matrixAnswers: {
               include: {
                 row: true,
               },
             },
-
             compositeAnswers: {
               include: {
                 field: true,
@@ -214,6 +262,7 @@ export class ReportsRepository {
             submission: {
               select: {
                 formNumber: true,
+                status: true,
               },
             },
           },
@@ -247,6 +296,7 @@ export class ReportsRepository {
       completed,
       inProgress,
       completedSubmissions,
+      locationSubmissions,
       responsesPerDay,
       questions,
       submissions,
@@ -268,7 +318,9 @@ export class ReportsRepository {
     });
 
     if (!survey) {
-      throw new Error("La encuesta no existe o no pertenece a esta organización.");
+      throw new Error(
+        "La encuesta no existe o no pertenece a esta organización.",
+      );
     }
 
     const submissions = await prisma.submission.findMany({

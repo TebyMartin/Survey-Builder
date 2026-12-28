@@ -4,6 +4,7 @@ exports.SurveyService = void 0;
 const repository_1 = require("./repository");
 const result_builder_1 = require("./result.builder");
 const NotFoundError_1 = require("../../error/NotFoundError");
+const AppError_1 = require("../../error/AppError");
 const repository = new repository_1.SurveyRepository();
 const resultBuilder = new result_builder_1.ResultBuilder();
 class SurveyService {
@@ -54,6 +55,10 @@ class SurveyService {
         }
         if (survey.status === "CLOSED") {
             throw new Error("La encuesta está cerrada y no puede modificarse.");
+        }
+        const submissions = await repository.countSubmissions(surveyId, organizationId);
+        if (submissions > 0) {
+            throw new AppError_1.AppError("No se puede reemplazar la estructura de una encuesta con respuestas registradas.", 409);
         }
         return repository.updateBuilder(surveyId, data);
     }

@@ -1,6 +1,6 @@
 // modules/users/controller.ts
 
-import { Request, Response } from "express";
+import { NextFunction, Request, Response } from "express";
 import { UsersService } from "./service";
 import { toUserResponse, toUsersResponse } from "./mapper";
 
@@ -104,7 +104,7 @@ export class UsersController {
     res.json(toUserResponse(user));
   }
 
-  async delete(req: Request, res: Response) {
+  async delete(req: Request, res: Response, next: NextFunction) {
     try {
       const organizationId = req.user?.organizationId;
 
@@ -118,11 +118,7 @@ export class UsersController {
 
       res.sendStatus(204);
     } catch (error) {
-      console.error(error);
-
-      res.status(500).json({
-        message: "Error al eliminar el usuario",
-      });
+      next(error);
     }
   }
 }

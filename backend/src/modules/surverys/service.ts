@@ -1,6 +1,7 @@
 import { SurveyRepository } from "./repository";
 import { ResultBuilder } from "./result.builder";
 import { NotFoundError } from "../../error/NotFoundError";
+import { AppError } from "../../error/AppError";
 
 const repository = new SurveyRepository();
 const resultBuilder = new ResultBuilder();
@@ -74,6 +75,17 @@ export class SurveyService {
 
     if (survey.status === "CLOSED") {
       throw new Error("La encuesta está cerrada y no puede modificarse.");
+    }
+
+    const submissions = await repository.countSubmissions(
+      surveyId,
+      organizationId,
+    );
+    if (submissions > 0) {
+      throw new AppError(
+        "No se puede reemplazar la estructura de una encuesta con respuestas registradas.",
+        409,
+      );
     }
 
     return repository.updateBuilder(surveyId, data);

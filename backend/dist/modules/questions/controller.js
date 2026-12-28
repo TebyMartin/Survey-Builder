@@ -16,28 +16,22 @@ class QuestionController {
             });
         }
     }
-    async update(req, res) {
+    async update(req, res, next) {
         try {
             const question = await service.update(req.params.id, req.body);
             res.json(question);
         }
         catch (error) {
-            console.error(error);
-            res.status(500).json({
-                message: "Error al actualizar la pregunta",
-            });
+            next(error);
         }
     }
-    async delete(req, res) {
+    async delete(req, res, next) {
         try {
             await service.delete(req.params.id);
             res.sendStatus(204);
         }
         catch (error) {
-            console.error(error);
-            res.status(500).json({
-                message: "Error al eliminar la pregunta",
-            });
+            next(error);
         }
     }
     async reorder(req, res) {
@@ -54,16 +48,13 @@ class QuestionController {
             });
         }
     }
-    async duplicate(req, res) {
+    async duplicate(req, res, next) {
         try {
             const question = await service.duplicate(req.params.id);
             res.status(201).json(question);
         }
         catch (error) {
-            console.error(error);
-            res.status(500).json({
-                message: "Error al duplicar la pregunta",
-            });
+            next(error);
         }
     }
 }

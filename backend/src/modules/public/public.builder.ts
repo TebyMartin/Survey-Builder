@@ -12,20 +12,12 @@ export class PublicBuilder {
         description: section.description,
 
         questions: section.questions.map((question: any) => {
-          console.log("BACK:", {
-            pregunta: question.title,
-            type: question.type,
-            required: question.required,
-            showWhenQuestionId: question.showWhenQuestionId,
-            showWhenValue: question.showWhenValue,
-            compositeFields: question.compositeFields,
-          });
-
           return {
             id: question.id,
             title: question.title,
             type: question.type,
             placeholder: question.placeholder,
+            description: question.description,
             helpText: question.helpText,
             required: question.required,
             isRepeatable: question.isRepeatable,

@@ -14,6 +14,15 @@ class SubmissionController {
             next(error);
         }
     }
+    async findForAdmin(req, res, next) {
+        try {
+            const submissions = await service.findForAdmin(req.user.organizationId);
+            res.json(submissions);
+        }
+        catch (error) {
+            next(error);
+        }
+    }
     async requestReview(req, res, next) {
         try {
             const review = await service.requestReview(req.params.id, req.user.id, req.user.organizationId, req.body.comment);
@@ -37,6 +46,7 @@ class SubmissionController {
             const submission = await service.create({
                 surveyId: req.body.surveyId,
                 assignmentId: req.body.assignmentId,
+                formNumber: req.body.formNumber,
                 interviewerId: req.user?.id,
                 organizationId: req.user.organizationId,
                 latitude: req.body.latitude,
@@ -45,6 +55,15 @@ class SubmissionController {
                 deviceInfo: req.headers["user-agent"],
             });
             res.status(201).json(submission);
+        }
+        catch (error) {
+            next(error);
+        }
+    }
+    async syncOffline(req, res, next) {
+        try {
+            const submission = await service.syncOffline(req.body, req.user.id, req.user.organizationId, req.ip, req.headers["user-agent"]);
+            res.status(200).json(submission);
         }
         catch (error) {
             next(error);

@@ -20,7 +20,13 @@ export function buildSubmissionCsv(submissions: any[]) {
     { header: "submission_id", getValue: (submission) => submission.id ?? "" },
     {
       header: "interview_number",
-      getValue: (submission) => submission.formNumber ?? "",
+      getValue: (submission) => {
+        if (submission.formNumber == null) return "";
+        const formNumber = String(submission.formNumber);
+        return /^\d+$/.test(formNumber)
+          ? formNumber.padStart(3, "0")
+          : formNumber;
+      },
     },
     {
       header: "interviewer_id",
@@ -106,9 +112,7 @@ export function buildSubmissionCsv(submissions: any[]) {
 
   const headerRow = columns.map((column) => escapeCsv(column.header)).join(";");
   const dataRows = submissions.map((submission) =>
-    columns
-      .map((column) => escapeCsv(column.getValue(submission)))
-      .join(";"),
+    columns.map((column) => escapeCsv(column.getValue(submission))).join(";"),
   );
 
   return [headerRow, ...dataRows].join("\r\n");
@@ -121,10 +125,10 @@ export class ReportsController {
     next: NextFunction,
   ) {
     try {
-      const exportData = await service.submissionExport(
+      const exportData = (await service.submissionExport(
         req.params.surveyId,
         req.user!.organizationId,
-      ) as { survey: any; submissions: any[] };
+      )) as { survey: any; submissions: any[] };
 
       const csv = buildSubmissionCsv(exportData.submissions);
 

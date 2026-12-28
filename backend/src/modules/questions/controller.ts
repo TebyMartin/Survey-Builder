@@ -1,6 +1,5 @@
-import { Request, Response } from "express";
+import { NextFunction, Request, Response } from "express";
 import { QuestionService } from "./service";
-import { log } from "node:console";
 
 const service = new QuestionService();
 
@@ -18,31 +17,31 @@ export class QuestionController {
       });
     }
   }
-  async update(req: Request<{ id: string }>, res: Response) {
+  async update(
+    req: Request<{ id: string }>,
+    res: Response,
+    next: NextFunction,
+  ) {
     try {
       const question = await service.update(req.params.id, req.body);
 
       res.json(question);
     } catch (error) {
-      console.error(error);
-
-      res.status(500).json({
-        message: "Error al actualizar la pregunta",
-      });
+      next(error);
     }
   }
 
-  async delete(req: Request<{ id: string }>, res: Response) {
+  async delete(
+    req: Request<{ id: string }>,
+    res: Response,
+    next: NextFunction,
+  ) {
     try {
       await service.delete(req.params.id);
 
       res.sendStatus(204);
     } catch (error) {
-      console.error(error);
-
-      res.status(500).json({
-        message: "Error al eliminar la pregunta",
-      });
+      next(error);
     }
   }
   async reorder(req: Request, res: Response) {
@@ -60,17 +59,17 @@ export class QuestionController {
       });
     }
   }
-  async duplicate(req: Request<{ id: string }>, res: Response) {
+  async duplicate(
+    req: Request<{ id: string }>,
+    res: Response,
+    next: NextFunction,
+  ) {
     try {
       const question = await service.duplicate(req.params.id);
 
       res.status(201).json(question);
     } catch (error) {
-      console.error(error);
-
-      res.status(500).json({
-        message: "Error al duplicar la pregunta",
-      });
+      next(error);
     }
   }
 }

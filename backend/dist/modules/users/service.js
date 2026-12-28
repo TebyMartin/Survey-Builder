@@ -30,8 +30,22 @@ class UsersService {
         }, organizationId);
     }
     async update(id, data, organizationId) {
-        if (data.password) {
-            data.password = await bcryptjs_1.default.hash(data.password, 10);
+        if (data.role === "ADMIN") {
+            throw new Error("No se pueden asignar usuarios administradores");
+        }
+        if (data.password &&
+            typeof data.password === "string" &&
+            data.password.trim().length >= 6) {
+            data.password = await bcryptjs_1.default.hash(data.password.trim(), 10);
+        }
+        else {
+            delete data.password;
+        }
+        if (data.email) {
+            const existing = await this.repository.findByEmail(data.email.trim());
+            if (existing && existing.id !== id) {
+                throw new Error("El email ya está en uso.");
+            }
         }
         return this.repository.update(id, data, organizationId);
     }

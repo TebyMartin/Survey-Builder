@@ -168,7 +168,7 @@ model Section {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  survey Survey @relation(fields: [surveyId], references: [id])
+  survey Survey @relation(fields: [surveyId], references: [id], onDelete: Cascade)
 
   questions Question[]
 
@@ -227,15 +227,18 @@ model Question {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  section         Section             @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-  options         QuestionOption[]
-  answers         Answer[]
-  matrixRows      QuestionMatrixRow[]
-  compositeFields CompositeField[]
+  section                Section             @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  showWhenQuestion       Question?           @relation("QuestionCondition", fields: [showWhenQuestionId], references: [id], onDelete: SetNull)
+  conditionedQuestions   Question[]          @relation("QuestionCondition")
+  options                QuestionOption[]
+  answers                Answer[]
+  matrixRows             QuestionMatrixRow[]
+  compositeFields        CompositeField[]
 
   @@unique([sectionId, order])
   @@index([type])
   @@index([sectionId])
+  @@index([showWhenQuestionId])
   @@map("questions")
 }
 
@@ -375,7 +378,7 @@ enum SubmissionReviewStatus {
 model Submission {
   id String @id @default(uuid())
 
-  formNumber      Int
+  formNumber      String
   surveyId        String
   assignmentId    String?
   interviewerId   String?

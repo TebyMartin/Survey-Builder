@@ -20,7 +20,7 @@ router.patch("/:id/archive", authenticate_1.authenticate, (0, authorize_1.author
 router.patch("/:id/close", authenticate_1.authenticate, (0, authorize_1.authorize)("ADMIN", "EDITOR"), (0, validate_1.validate)(common_schema_1.idParamSchema, "params"), controller.close.bind(controller));
 router.get("/:id/results", authenticate_1.authenticate, (0, validate_1.validate)(common_schema_1.idParamSchema, "params"), controller.getResults.bind(controller));
 router.put("/:id/builder", authenticate_1.authenticate, (0, authorize_1.authorize)("ADMIN", "EDITOR"), (0, validate_1.validate)(common_schema_1.idParamSchema, "params"), (0, validate_1.validate)(builder_schema_1.builderSchema), controller.updateBuilder.bind(controller));
-router.delete("/:id", authenticate_1.authenticate, controller.delete.bind(controller));
+router.delete("/:id", authenticate_1.authenticate, (0, authorize_1.authorize)("ADMIN", "EDITOR"), (0, validate_1.validate)(common_schema_1.idParamSchema, "params"), controller.delete.bind(controller));
 router.post("/:id/duplicate", authenticate_1.authenticate, controller.duplicate.bind(controller));
 router.get("/public/surveys/:token", controller.findPublic.bind(controller));
 exports.default = router;

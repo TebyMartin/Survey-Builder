@@ -66,7 +66,7 @@ class UsersController {
         const user = await this.service.desactivate(req.params.id, organizationId);
         res.json((0, mapper_1.toUserResponse)(user));
     }
-    async delete(req, res) {
+    async delete(req, res, next) {
         try {
             const organizationId = req.user?.organizationId;
             if (!organizationId) {
@@ -78,10 +78,7 @@ class UsersController {
             res.sendStatus(204);
         }
         catch (error) {
-            console.error(error);
-            res.status(500).json({
-                message: "Error al eliminar el usuario",
-            });
+            next(error);
         }
     }
 }

@@ -8,9 +8,16 @@ export class SubmissionController {
 
   async findForReview(req: Request, res: Response, next: NextFunction) {
     try {
-      const submissions = await service.findForReview(
-        req.user!.organizationId,
-      );
+      const submissions = await service.findForReview(req.user!.organizationId);
+      res.json(submissions);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async findForAdmin(req: Request, res: Response, next: NextFunction) {
+    try {
+      const submissions = await service.findForAdmin(req.user!.organizationId);
       res.json(submissions);
     } catch (error) {
       next(error);
@@ -56,6 +63,7 @@ export class SubmissionController {
       const submission = await service.create({
         surveyId: req.body.surveyId,
         assignmentId: req.body.assignmentId,
+        formNumber: req.body.formNumber as string,
         interviewerId: req.user?.id,
         organizationId: req.user!.organizationId,
         latitude: req.body.latitude,
@@ -65,6 +73,21 @@ export class SubmissionController {
       });
 
       res.status(201).json(submission);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async syncOffline(req: Request, res: Response, next: NextFunction) {
+    try {
+      const submission = await service.syncOffline(
+        req.body,
+        req.user!.id,
+        req.user!.organizationId,
+        req.ip,
+        req.headers["user-agent"],
+      );
+      res.status(200).json(submission);
     } catch (error) {
       next(error);
     }

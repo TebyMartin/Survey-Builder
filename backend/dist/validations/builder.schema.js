@@ -72,6 +72,7 @@ exports.builderSchema = zod_1.z
     placeholder: zod_1.z.string().optional(),
     helpText: zod_1.z.string().optional(),
     required: zod_1.z.boolean(),
+    isRepeatable: zod_1.z.boolean().optional().default(false),
     minLength: zod_1.z.number().nullable().optional(),
     maxLength: zod_1.z.number().nullable().optional(),
     minValue: zod_1.z.number().nullable().optional(),
@@ -117,6 +118,13 @@ exports.builderSchema = zod_1.z
                 message: "Una pregunta compleja no debe tener opciones directamente.",
             });
         }
+    }
+    else if (question.isRepeatable) {
+        ctx.addIssue({
+            code: zod_1.z.ZodIssueCode.custom,
+            path: ["isRepeatable"],
+            message: "Solo las preguntas compuestas pueden tener filas repetibles.",
+        });
     }
     // -----------------------------------------
     // LAS PREGUNTAS NORMALES NO DEBEN TENER

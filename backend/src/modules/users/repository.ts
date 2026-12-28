@@ -1,4 +1,5 @@
-import { PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
+import { AppError } from "../../error/AppError";
 
 const prisma = new PrismaClient();
 
@@ -91,11 +92,52 @@ export class UsersRepository {
   }
 
   async delete(id: string, organizationId: string) {
-    return prisma.user.deleteMany({
-      where: {
-        id,
-        organizationId,
-      },
-    });
+    const relatedDataMessage =
+      "No se puede eliminar este usuario porque tiene asignaciones, encuestas creadas o revisiones asociadas. Desactívalo para conservar el historial.";
+
+    try {
+      return await prisma.$transaction(async (transaction) => {
+        const user = await transaction.user.findFirst({
+          where: {
+            id,
+            organizationId,
+          },
+          select: {
+            _count: {
+              select: {
+                assignments: true,
+                createdSurveys: true,
+                submissionReviews: true,
+              },
+            },
+          },
+        });
+
+        if (
+          user &&
+          (user._count.assignments > 0 ||
+            user._count.createdSurveys > 0 ||
+            user._count.submissionReviews > 0)
+        ) {
+          throw new AppError(relatedDataMessage, 409);
+        }
+
+        return transaction.user.deleteMany({
+          where: {
+            id,
+            organizationId,
+          },
+        });
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2003"
+      ) {
+        throw new AppError(relatedDataMessage, 409);
+      }
+
+      throw error;
+    }
   }
 }

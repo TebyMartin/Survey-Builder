@@ -44,10 +44,40 @@ class ReportsRepository {
             include: {
                 answers: {
                     include: {
-                        question: true,
+                        question: {
+                            include: {
+                                matrixRows: {
+                                    orderBy: {
+                                        order: "asc",
+                                    },
+                                },
+                                compositeFields: {
+                                    orderBy: {
+                                        order: "asc",
+                                    },
+                                    include: {
+                                        options: {
+                                            orderBy: {
+                                                order: "asc",
+                                            },
+                                        },
+                                    },
+                                },
+                            },
+                        },
                         options: {
                             include: {
                                 questionOption: true,
+                            },
+                        },
+                        matrixAnswers: {
+                            include: {
+                                row: true,
+                            },
+                        },
+                        compositeAnswers: {
+                            include: {
+                                field: true,
                             },
                         },
                     },
@@ -60,10 +90,10 @@ class ReportsRepository {
         const submissions = await prisma.submission.findMany({
             where: {
                 surveyId,
-                status: client_1.SubmissionStatus.COMPLETED,
             },
             select: {
                 id: true,
+                formNumber: true,
                 surveyId: true,
                 assignmentId: true,
                 interviewerId: true,
@@ -121,6 +151,25 @@ class ReportsRepository {
                     },
                 },
             },
+        });
+        const locationSubmissions = await prisma.submission.findMany({
+            where: { surveyId },
+            select: {
+                id: true,
+                formNumber: true,
+                surveyId: true,
+                assignmentId: true,
+                interviewerId: true,
+                status: true,
+                latitude: true,
+                longitude: true,
+                completedAt: true,
+                startedAt: true,
+                interviewer: {
+                    select: { id: true, firstName: true, lastName: true },
+                },
+            },
+            orderBy: [{ startedAt: "desc" }, { formNumber: "desc" }],
         });
         const responsesPerDay = await prisma.$queryRaw `
   SELECT
@@ -187,6 +236,12 @@ class ReportsRepository {
                                 field: true,
                             },
                         },
+                        submission: {
+                            select: {
+                                formNumber: true,
+                                status: true,
+                            },
+                        },
                     },
                 },
             },
@@ -215,6 +270,7 @@ class ReportsRepository {
             completed,
             inProgress,
             completedSubmissions,
+            locationSubmissions,
             responsesPerDay,
             questions,
             submissions,
@@ -230,12 +286,13 @@ class ReportsRepository {
             },
             select: {
                 id: true,
+                title: true,
             },
         });
         if (!survey) {
             throw new Error("La encuesta no existe o no pertenece a esta organización.");
         }
-        return prisma.submission.findMany({
+        const submissions = await prisma.submission.findMany({
             where: {
                 surveyId: survey.id,
             },
@@ -255,9 +312,10 @@ class ReportsRepository {
                 },
             },
             orderBy: {
-                startedAt: "asc",
+                formNumber: "asc",
             },
         });
+        return { survey, submissions };
     }
 }
 exports.ReportsRepository = ReportsRepository;

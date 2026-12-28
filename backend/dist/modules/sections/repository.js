@@ -30,10 +30,33 @@ class SectionRepository {
         });
     }
     async delete(id) {
-        return prisma.section.delete({
-            where: {
-                id,
-            },
+        return prisma.$transaction(async (tx) => {
+            const questions = await tx.question.findMany({
+                where: {
+                    sectionId: id,
+                },
+                select: {
+                    id: true,
+                },
+            });
+            if (questions.length > 0) {
+                await tx.question.updateMany({
+                    where: {
+                        showWhenQuestionId: {
+                            in: questions.map((question) => question.id),
+                        },
+                    },
+                    data: {
+                        showWhenQuestionId: null,
+                        showWhenValue: null,
+                    },
+                });
+            }
+            return tx.section.delete({
+                where: {
+                    id,
+                },
+            });
         });
     }
     async findById(id) {

@@ -1,6 +1,23 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ReportsBuilder = void 0;
+function parseCompositeOptionValues(value) {
+    try {
+        const parsed = JSON.parse(value);
+        if (Array.isArray(parsed))
+            return parsed.map((item) => String(item ?? ""));
+        if (typeof parsed === "object" &&
+            parsed !== null &&
+            "options" in parsed &&
+            Array.isArray(parsed.options)) {
+            return parsed.options.map((item) => String(item ?? ""));
+        }
+    }
+    catch {
+        return [value];
+    }
+    return [value];
+}
 class ReportsBuilder {
     dashboard(data) {
         const completedSubmissions = data.completedSubmissions ?? [];
@@ -133,6 +150,65 @@ class ReportsBuilder {
                 };
             }
             if (question.type === "COMPOSITE") {
+                if (question.isRepeatable) {
+                    const responses = answerList
+                        .map((answer) => {
+                        const fieldValues = new Map();
+                        let rowCount = 0;
+                        for (const field of question.compositeFields ?? []) {
+                            const storedValue = (answer.compositeAnswers ?? []).find((item) => item.fieldId === field.id)?.value;
+                            let values = [];
+                            if (typeof storedValue === "string") {
+                                try {
+                                    const parsed = JSON.parse(storedValue);
+                                    values = Array.isArray(parsed)
+                                        ? parsed.map((value) => String(value ?? ""))
+                                        : [storedValue];
+                                }
+                                catch {
+                                    values = [storedValue];
+                                }
+                            }
+                            fieldValues.set(field.id, values);
+                            rowCount = Math.max(rowCount, values.length);
+                        }
+                        const rows = Array.from({ length: rowCount }, (_, index) => Object.fromEntries((question.compositeFields ?? []).map((field) => {
+                            const value = fieldValues.get(field.id)?.[index] ?? "";
+                            const values = field.type === "CHECKBOX" ||
+                                field.type === "MULTISELECT"
+                                ? parseCompositeOptionValues(value)
+                                : [value];
+                            const labels = values.map((item) => {
+                                const option = (field.options ?? []).find((candidate) => candidate.value === item ||
+                                    candidate.id === item ||
+                                    candidate.label?.toLowerCase() ===
+                                        item.toLowerCase());
+                                return option?.label ?? item;
+                            });
+                            return [field.id, labels.join(", ")];
+                        }))).filter((row) => Object.values(row).some((value) => String(value ?? "").trim() !== ""));
+                        return {
+                            interviewNumber: answer.submission?.formNumber ?? null,
+                            rows,
+                        };
+                    })
+                        .filter((response) => response.rows.length > 0);
+                    return {
+                        id: question.id,
+                        title: question.title,
+                        type: question.type,
+                        isRepeatable: true,
+                        firstAnswerAt,
+                        answered: responses.length,
+                        total: data.total,
+                        answers: [],
+                        repeatableFields: (question.compositeFields ?? []).map((field) => ({
+                            id: field.id,
+                            label: field.label,
+                        })),
+                        responses,
+                    };
+                }
                 const answers = (question.compositeFields ?? []).map((field) => {
                     const values = answerList
                         .flatMap((answer) => answer.compositeAnswers ?? [])
@@ -174,7 +250,11 @@ class ReportsBuilder {
                         field.type === "SCALE") {
                         const counts = {};
                         values.forEach((value) => {
-                            counts[value] = (counts[value] ?? 0) + 1;
+                            const matching = (field.options ?? []).find((opt) => opt.value === value ||
+                                opt.id === value ||
+                                opt.label?.toLowerCase() === value.toLowerCase());
+                            const label = matching?.label ?? value;
+                            counts[label] = (counts[label] ?? 0) + 1;
                         });
                         return {
                             ...baseField,
@@ -200,8 +280,12 @@ class ReportsBuilder {
                                         : null;
                                 if (selectedOptions) {
                                     selectedOptions.forEach((item) => {
-                                        const option = String(item);
-                                        counts[option] = (counts[option] ?? 0) + 1;
+                                        const itemStr = String(item);
+                                        const matching = (field.options ?? []).find((opt) => opt.value === itemStr ||
+                                            opt.id === itemStr ||
+                                            opt.label?.toLowerCase() === itemStr.toLowerCase());
+                                        const label = matching?.label ?? itemStr;
+                                        counts[label] = (counts[label] ?? 0) + 1;
                                     });
                                     return;
                                 }
@@ -209,7 +293,11 @@ class ReportsBuilder {
                             catch {
                                 // Si no es JSON, lo tratamos como valor normal.
                             }
-                            counts[value] = (counts[value] ?? 0) + 1;
+                            const matching = (field.options ?? []).find((opt) => opt.value === value ||
+                                opt.id === value ||
+                                opt.label?.toLowerCase() === value.toLowerCase());
+                            const label = matching?.label ?? value;
+                            counts[label] = (counts[label] ?? 0) + 1;
                         });
                         return {
                             ...baseField,
@@ -246,6 +334,9 @@ class ReportsBuilder {
             ].includes(question.type);
             if (isOptionQuestion) {
                 const answers = [];
+                const answeredCount = answerList.filter((answer) => (typeof answer.value === "string" &&
+                    answer.value.trim() !== "") ||
+                    (answer.options?.length ?? 0) > 0).length;
                 (question.options ?? []).forEach((option) => {
                     // ======================================
                     // CHECKBOX / MULTISELECT
@@ -305,7 +396,10 @@ class ReportsBuilder {
                     // ======================================
                     // RADIO / SELECT / NPS
                     // ======================================
-                    const matchingAnswers = answerList.filter((answer) => answer.value === option.id);
+                    const matchingAnswers = answerList.filter((answer) => answer.value === option.id ||
+                        answer.value === option.value ||
+                        answer.value === option.label ||
+                        answer.options?.some((answerOption) => answerOption.questionOptionId === option.id));
                     const count = matchingAnswers.length;
                     if (option.isOther) {
                         const otherValues = {};
@@ -351,7 +445,7 @@ class ReportsBuilder {
                     title: question.title,
                     type: question.type,
                     firstAnswerAt,
-                    answered: answerList.length,
+                    answered: answeredCount,
                     total: data.total,
                     answers,
                 };
@@ -378,7 +472,10 @@ class ReportsBuilder {
             // ==========================================
             // SACAR PREGUNTAS SIN RESPUESTAS
             // ==========================================
-            .filter((question) => question && question.answers && question.answers.length > 0);
+            .filter((question) => question &&
+            (question.isRepeatable
+                ? question.responses?.length > 0
+                : question.answers && question.answers.length > 0));
         // ==========================================
         // SUBMISSIONS PARA EXCEL
         // ==========================================
@@ -418,9 +515,38 @@ class ReportsBuilder {
                         };
                     }
                     // =====================================
+                    // COMPOSITE
+                    // =====================================
+                    if (answer.question?.type === "COMPOSITE") {
+                        // Preserve serialized field values: repeatable composites encode
+                        // each row in JSON arrays, which the Excel exporter expands.
+                        return answer;
+                    }
+                    // =====================================
+                    // MATRIX
+                    // =====================================
+                    if (answer.question?.type === "MATRIX") {
+                        const matrixAnswers = (answer.matrixAnswers ?? []).map((ma) => {
+                            const opt = answer.question?.options?.find((o) => o.id === ma.value ||
+                                o.value === ma.value ||
+                                o.label?.toLowerCase() ===
+                                    String(ma.value ?? "").toLowerCase());
+                            return {
+                                ...ma,
+                                value: opt ? opt.label : ma.value,
+                            };
+                        });
+                        return {
+                            ...answer,
+                            matrixAnswers,
+                        };
+                    }
+                    // =====================================
                     // RADIO / SELECT / NPS
                     // =====================================
-                    const option = answer.question?.options?.find((opt) => opt.id === answer.value);
+                    const option = answer.question?.options?.find((opt) => opt.id === answer.value ||
+                        opt.value === answer.value ||
+                        opt.label === answer.value);
                     // =====================================
                     // RADIO / SELECT "OTRO"
                     // =====================================
@@ -454,13 +580,15 @@ class ReportsBuilder {
         // ==========================================
         // UBICACIONES
         // ==========================================
-        const locations = (data.submissions ?? [])
+        const locations = (data.locationSubmissions ?? data.submissions ?? [])
             .filter((submission) => submission.latitude !== null &&
             submission.longitude !== null &&
             submission.latitude !== undefined &&
             submission.longitude !== undefined)
             .map((submission) => ({
             id: submission.id,
+            formNumber: submission.formNumber,
+            surveyTitle: data.survey?.title ?? "",
             surveyId: submission.surveyId,
             assignmentId: submission.assignmentId,
             interviewerId: submission.interviewerId,
@@ -495,6 +623,45 @@ class ReportsBuilder {
             locations,
             responsesPerDay,
             questionSummaries,
+            questionDefinitions: (data.questions ?? []).map((question) => ({
+                id: question.id,
+                title: question.title,
+                type: question.type,
+                order: question.order,
+                sectionTitle: question.section?.title ?? "",
+                sectionId: question.sectionId ?? question.section?.id ?? "",
+                sectionOrder: question.section?.order ?? 0,
+                required: question.required,
+                isRepeatable: question.isRepeatable,
+                showWhenQuestionId: question.showWhenQuestionId ?? null,
+                showWhenValue: question.showWhenValue ?? null,
+                options: (question.options ?? []).map((option) => ({
+                    id: option.id,
+                    label: option.label,
+                    value: option.value,
+                    isOther: option.isOther,
+                    order: option.order,
+                })),
+                matrixRows: (question.matrixRows ?? []).map((matrixRow) => ({
+                    id: matrixRow.id,
+                    label: matrixRow.label,
+                    value: matrixRow.value,
+                    order: matrixRow.order,
+                })),
+                compositeFields: (question.compositeFields ?? []).map((field) => ({
+                    id: field.id,
+                    label: field.label,
+                    type: field.type,
+                    order: field.order,
+                    options: (field.options ?? []).map((option) => ({
+                        id: option.id,
+                        label: option.label,
+                        value: option.value,
+                        isOther: option.isOther,
+                        order: option.order,
+                    })),
+                })),
+            })),
             submissions: formattedSubmissions,
         };
     }
