@@ -1,0 +1,17 @@
+{
+  "name": "Survey Builder",
+  "short_name": "Survey Builder",
+  "description": "Aplicación de encuestas para trabajo de campo.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2f2e7d",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

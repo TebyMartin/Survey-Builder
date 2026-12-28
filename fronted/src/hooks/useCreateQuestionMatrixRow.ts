@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createMatrixRow } from "../service/questionMatrixRow.service";
+import { addBuilderMatrixRow } from "../utils/updateBuilderCache";
 
 export function useCreateQuestionMatrixRow() {
   const queryClient = useQueryClient();
@@ -7,10 +8,8 @@ export function useCreateQuestionMatrixRow() {
   return useMutation({
     mutationFn: createMatrixRow,
 
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["builder"],
-      });
+    onSuccess: (row, variables) => {
+      addBuilderMatrixRow(queryClient, variables.questionId, row);
     },
   });
 }

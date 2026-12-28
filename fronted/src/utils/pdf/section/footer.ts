@@ -1,4 +1,4 @@
-import jsPDF from "jspdf";
+import type jsPDF from "jspdf";
 
 export function drawFooter(doc: jsPDF) {
   const pages = doc.getNumberOfPages();

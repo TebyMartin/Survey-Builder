@@ -7,10 +7,12 @@ export function useDeleteSurvey() {
   return useMutation({
     mutationFn: deleteSurvey,
 
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["surveys"],
+    onSuccess: (_, surveyId) => {
+      queryClient.removeQueries({
+        queryKey: ["builder", surveyId],
       });
+      queryClient.invalidateQueries({ queryKey: ["surveys"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     },
   });
 }

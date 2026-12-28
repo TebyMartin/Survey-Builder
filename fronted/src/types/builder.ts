@@ -21,5 +21,20 @@ export interface Question {
   title: string;
   type: string;
   required: boolean;
+  isRepeatable?: boolean;
   order: number;
+  description?: string;
+  placeholder?: string;
+  minValue?: number;
+  maxValue?: number;
+  options?: SurveyOption[];
+  matrixRows?: SurveyMatrixRow[];
+  compositeFields?: CompositeField[];
+  showWhenQuestionId?: string | null;
+  showWhenValue?: string | null;
 }
+import type {
+  CompositeField,
+  SurveyMatrixRow,
+  SurveyOption,
+} from "./surveys";

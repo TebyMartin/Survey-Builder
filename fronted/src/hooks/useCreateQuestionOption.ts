@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createOption } from "../service/questionOption.service";
+import { addBuilderOption } from "../utils/updateBuilderCache";
 
 export function useCreateQuestionOption() {
   const queryClient = useQueryClient();
@@ -7,10 +8,8 @@ export function useCreateQuestionOption() {
   return useMutation({
     mutationFn: createOption,
 
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["builder"],
-      });
+    onSuccess: (option, variables) => {
+      addBuilderOption(queryClient, variables.questionId, option);
     },
   });
 }

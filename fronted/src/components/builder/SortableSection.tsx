@@ -1,13 +1,15 @@
+import { memo } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
 import SectionCard from "./SectionCard";
+import type { Section } from "../../types/builder";
 
 interface Props {
-  section: any;
+  section: Section;
 }
 
-export default function SortableSection({ section }: Props) {
+function SortableSection({ section }: Props) {
   const { attributes, listeners, setNodeRef, transform, transition } =
     useSortable({
       id: section.id,
@@ -30,3 +32,5 @@ export default function SortableSection({ section }: Props) {
     </div>
   );
 }
+
+export default memo(SortableSection);

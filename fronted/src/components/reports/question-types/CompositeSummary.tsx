@@ -5,17 +5,103 @@ import {
   Chip,
   Divider,
   LinearProgress,
+  Paper,
   Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
   Typography,
 } from "@mui/material";
 
-import type { QuestionSummary } from "../../../types/report";
+import type { CompositeQuestionSummary } from "../../../types/report";
+import { formatInterviewNumber } from "../../../utils/formatInterviewNumber";
 
 interface Props {
-  question: QuestionSummary;
+  question: CompositeQuestionSummary;
+}
+
+interface CompositeChoiceValue {
+  value: string;
+  count: number;
+  percentage?: number;
+}
+
+function isCompositeChoiceValue(value: unknown): value is CompositeChoiceValue {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "value" in value &&
+    typeof value.value === "string" &&
+    "count" in value &&
+    typeof value.count === "number"
+  );
 }
 
 export default function CompositeSummary({ question }: Props) {
+  if (question.isRepeatable) {
+    return (
+      <Card elevation={2} sx={{ borderRadius: 3, overflow: "hidden" }}>
+        <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+          <Typography variant="h6" fontWeight="bold" sx={{ mb: 1 }}>
+            {question.title}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+            {question.answered} entrevista
+            {question.answered !== 1 ? "s" : ""} con integrantes registrados
+          </Typography>
+
+          <Stack spacing={3}>
+            {(question.responses ?? []).map((response, responseIndex) => (
+              <Box key={`${response.interviewNumber}-${responseIndex}`}>
+                <Typography
+                  variant="subtitle1"
+                  fontWeight="bold"
+                  sx={{ mb: 1 }}
+                >
+                  Entrevista N.º{" "}
+                  {formatInterviewNumber(response.interviewNumber) ||
+                    "sin número"}
+                </Typography>
+                <TableContainer component={Paper} variant="outlined">
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>#</TableCell>
+                        {question.repeatableFields?.map((field) => (
+                          <TableCell key={field.id}>{field.label}</TableCell>
+                        ))}
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {response.rows.map((row, rowIndex) => (
+                        <TableRow key={rowIndex}>
+                          <TableCell>{rowIndex + 1}</TableCell>
+                          {question.repeatableFields?.map((field) => (
+                            <TableCell key={field.id}>
+                              {row[field.id] ?? ""}
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              </Box>
+            ))}
+            {!question.responses?.length && (
+              <Typography color="text.secondary">
+                Todavía no hay integrantes registrados.
+              </Typography>
+            )}
+          </Stack>
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <Card
       elevation={2}
@@ -47,8 +133,8 @@ export default function CompositeSummary({ question }: Props) {
         </Box>
 
         <Stack spacing={3}>
-          {(question.answers ?? []).map((field: any) => {
-            const values = field.values ?? [];
+          {question.answers.map((field) => {
+            const values = field.values;
 
             return (
               <Box key={field.id}>
@@ -176,11 +262,18 @@ export default function CompositeSummary({ question }: Props) {
                         }}
                       >
                         <Stack spacing={1}>
-                          {Array.from(new Set<number>(field.values ?? []))
+                          {Array.from(
+                            new Set(
+                              values.filter(
+                                (value): value is number =>
+                                  typeof value === "number",
+                              ),
+                            ),
+                          )
                             .sort((a, b) => a - b)
                             .map((value) => {
-                              const count = (field.values ?? []).filter(
-                                (item: number) => item === value,
+                              const count = values.filter(
+                                (item) => item === value,
                               ).length;
 
                               return (
@@ -226,8 +319,8 @@ export default function CompositeSummary({ question }: Props) {
                   field.type === "CHECKBOX" ||
                   field.type === "MULTISELECT") && (
                   <Stack spacing={1.5}>
-                    {values.length > 0 ? (
-                      values.map((item: any) => {
+                    {values.some(isCompositeChoiceValue) ? (
+                      values.filter(isCompositeChoiceValue).map((item) => {
                         const percentage = (item.percentage ?? 0) * 100;
 
                         return (
@@ -288,27 +381,33 @@ export default function CompositeSummary({ question }: Props) {
                   "DATETIME",
                 ].includes(field.type) && (
                   <Stack spacing={1}>
-                    {values.length > 0 ? (
-                      values.map((value: string, index: number) => (
-                        <Box
-                          key={`${value}-${index}`}
-                          sx={{
-                            p: 2,
-                            bgcolor: "grey.100",
-                            borderRadius: 2,
-                          }}
-                        >
-                          <Typography
-                            variant="body2"
+                    {values.some(
+                      (value): value is string => typeof value === "string",
+                    ) ? (
+                      values
+                        .filter(
+                          (value): value is string => typeof value === "string",
+                        )
+                        .map((value, index) => (
+                          <Box
+                            key={`${value}-${index}`}
                             sx={{
-                              whiteSpace: "pre-wrap",
-                              wordBreak: "break-word",
+                              p: 2,
+                              bgcolor: "grey.100",
+                              borderRadius: 2,
                             }}
                           >
-                            {value}
-                          </Typography>
-                        </Box>
-                      ))
+                            <Typography
+                              variant="body2"
+                              sx={{
+                                whiteSpace: "pre-wrap",
+                                wordBreak: "break-word",
+                              }}
+                            >
+                              {value}
+                            </Typography>
+                          </Box>
+                        ))
                     ) : (
                       <Typography variant="body2" color="text.secondary">
                         Sin respuestas.
@@ -323,19 +422,25 @@ export default function CompositeSummary({ question }: Props) {
 
                 {field.type === "DATE" && (
                   <Stack spacing={1}>
-                    {values.length > 0 ? (
-                      values.map((value: string, index: number) => (
-                        <Box
-                          key={`${value}-${index}`}
-                          sx={{
-                            p: 1.5,
-                            bgcolor: "grey.100",
-                            borderRadius: 2,
-                          }}
-                        >
-                          <Typography variant="body2">{value}</Typography>
-                        </Box>
-                      ))
+                    {values.some(
+                      (value): value is string => typeof value === "string",
+                    ) ? (
+                      values
+                        .filter(
+                          (value): value is string => typeof value === "string",
+                        )
+                        .map((value, index) => (
+                          <Box
+                            key={`${value}-${index}`}
+                            sx={{
+                              p: 1.5,
+                              bgcolor: "grey.100",
+                              borderRadius: 2,
+                            }}
+                          >
+                            <Typography variant="body2">{value}</Typography>
+                          </Box>
+                        ))
                     ) : (
                       <Typography variant="body2" color="text.secondary">
                         Sin respuestas.

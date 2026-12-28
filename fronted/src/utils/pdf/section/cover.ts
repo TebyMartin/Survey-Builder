@@ -1,6 +1,10 @@
-import jsPDF from "jspdf";
+import type jsPDF from "jspdf";
+import type { ReportDashboard } from "../../../types/report";
 
-export function drawCover(doc: jsPDF, data: any) {
+export function drawCover(
+  doc: jsPDF,
+  survey: NonNullable<ReportDashboard["survey"]>,
+) {
   doc.setFillColor(103, 58, 183);
   doc.rect(0, 0, 210, 297, "F");
 
@@ -19,16 +23,18 @@ export function drawCover(doc: jsPDF, data: any) {
     align: "center",
   });
 
-  doc.setFontSize(28);
+  doc.setFontSize(24);
   doc.setFont("helvetica", "bold");
 
-  doc.text(data.survey.title, 105, 145, {
+  const titleLines = doc.splitTextToSize(survey.title, 170);
+  doc.text(titleLines, 105, 145, {
     align: "center",
   });
 
   doc.setFontSize(14);
 
-  doc.text(new Date().toLocaleDateString("es-AR"), 105, 170, {
+  const dateY = Math.max(170, 145 + titleLines.length * 9 + 8);
+  doc.text(new Date().toLocaleDateString("es-AR"), 105, dateY, {
     align: "center",
   });
 

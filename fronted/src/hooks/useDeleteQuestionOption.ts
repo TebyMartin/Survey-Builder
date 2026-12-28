@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { deleteOption } from "../service/questionOption.service";
+import { removeBuilderOption } from "../utils/updateBuilderCache";
 
 export function useDeleteQuestionOption() {
   const queryClient = useQueryClient();
@@ -7,10 +8,6 @@ export function useDeleteQuestionOption() {
   return useMutation({
     mutationFn: deleteOption,
 
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["builder"],
-      });
-    },
+    onSuccess: (_, optionId) => removeBuilderOption(queryClient, optionId),
   });
 }

@@ -1,4 +1,3 @@
-import jsPDF from "jspdf";
 import { getChartImage } from "./chartImage";
 import { drawHeader } from "./section/header";
 import { drawStats } from "./section/stats";
@@ -6,11 +5,18 @@ import { drawChart } from "./section/chart";
 import { drawQuestions } from "./section/questions";
 import { drawFooter } from "./section/footer";
 import { drawCover } from "./section/cover";
+import { drawSubmissionResponses } from "./section/responses";
+import type { ReportDashboard } from "../../types/report";
 
-export async function generateReportPdf(data: any) {
+export async function generateReportPdf(data: ReportDashboard) {
+  if (!data.survey) {
+    throw new Error("No se encontró la encuesta para generar el reporte.");
+  }
+
+  const { default: jsPDF } = await import("jspdf");
   const doc = new jsPDF();
 
-  drawCover(doc, data);
+  drawCover(doc, data.survey);
 
   let y = drawHeader(doc, data.survey);
 
@@ -20,14 +26,14 @@ export async function generateReportPdf(data: any) {
 
   y = drawChart(doc, y, chart);
 
-  console.log(
-    "QUESTION SUMMARIES:",
-    JSON.stringify(data.questionSummaries, null, 2),
-  );
-
   y = drawQuestions(doc, y, data.questionSummaries);
+
+  drawSubmissionResponses(doc, y, data);
 
   drawFooter(doc);
 
-  doc.save(`${data.survey.title}.pdf`);
+  const fileName =
+    data.survey.title.replace(/[<>:"/\\|?*]/g, "-").trim().replace(/[. ]+$/g, "") ||
+    "reporte-encuesta";
+  doc.save(`${fileName}.pdf`);
 }

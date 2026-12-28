@@ -1,4 +1,12 @@
-import jsPDF from "jspdf";
+import type jsPDF from "jspdf";
+import type {
+  ChoiceQuestionSummary,
+  CompositeFieldBaseSummary,
+  CompositeQuestionSummary,
+  MatrixQuestionSummary,
+  QuestionSummary,
+} from "../../../types/report";
+import { formatInterviewNumber } from "../../formatInterviewNumber";
 
 const PAGE_HEIGHT = 297;
 
@@ -13,24 +21,19 @@ const TEXT_COLOR = [0, 0, 0] as const;
 const LIGHT_BG = [250, 250, 250] as const;
 const BORDER = [220, 220, 220] as const;
 
-function getQuestionTitle(question: any): string {
-  return String(
-    question?.title ??
-      question?.question ??
-      question?.text ??
-      "Pregunta sin título",
-  );
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function getQuestionType(question: any): string {
-  return String(question?.type ?? "").toUpperCase();
+function getQuestionTitle(question: QuestionSummary): string {
+  return String(question.title || "Pregunta sin título");
 }
 
-function getAnswers(question: any): any[] {
-  return Array.isArray(question?.answers) ? question.answers : [];
+function getAnswers(question: QuestionSummary): unknown[] {
+  return question.answers;
 }
 
-function getAnswerLabel(answer: any): string {
+function getAnswerLabel(answer: unknown): string {
   if (answer === null || answer === undefined) {
     return "Sin respuesta";
   }
@@ -39,26 +42,33 @@ function getAnswerLabel(answer: any): string {
     return String(answer);
   }
 
-  return String(
-    answer?.label ??
-      answer?.value ??
-      answer?.text ??
-      answer?.answer ??
-      answer?.option ??
-      answer?.name ??
-      answer?.title ??
-      "Sin respuesta",
-  );
-}
+  if (!isRecord(answer)) {
+    return "Sin respuesta";
+  }
 
-function isOptionQuestion(type: string): boolean {
-  return ["SELECT", "RADIO", "CHECKBOX", "MULTISELECT", "SCALE"].includes(type);
+  const labelKeys = [
+    "label",
+    "value",
+    "text",
+    "answer",
+    "option",
+    "name",
+    "title",
+  ];
+  const label = labelKeys
+    .map((key) => answer[key])
+    .find(
+      (value): value is string | number =>
+        typeof value === "string" || typeof value === "number",
+    );
+
+  return label === undefined ? "Sin respuesta" : String(label);
 }
 
 function drawNewPage(doc: jsPDF, questionTitle: string): number {
   doc.addPage();
 
-  let y = TOP_MARGIN;
+  const y = TOP_MARGIN;
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(13);
@@ -102,7 +112,7 @@ function drawPercentageRow(
   doc.text(labelLines, 22, y);
 
   // Barra gris
-  doc.setFillColor(230);
+  doc.setFillColor(230, 230, 230);
 
   doc.roundedRect(70, y - 3, 90, 4, 2, 2, "F");
 
@@ -131,7 +141,7 @@ function drawPercentageRow(
 function drawMatrix(
   doc: jsPDF,
   y: number,
-  question: any,
+  question: MatrixQuestionSummary,
   title: string,
 ): number {
   const rows = question.answers ?? [];
@@ -146,10 +156,9 @@ function drawMatrix(
     return y + 12;
   }
 
-  rows.forEach((matrixRow: any) => {
-    const rowLabel = matrixRow.label ?? matrixRow.title ?? "Fila";
-
-    const values = matrixRow.values ?? [];
+  rows.forEach((matrixRow) => {
+    const rowLabel = matrixRow.label || "Fila";
+    const values = matrixRow.values;
 
     /*
      * NOMBRE DE LA FILA
@@ -185,18 +194,12 @@ function drawMatrix(
       return;
     }
 
-    const total = Number(
-      matrixRow.answered ??
-        values.reduce(
-          (acc: number, item: any) => acc + Number(item.count ?? 0),
-          0,
-        ),
-    );
+    const total = matrixRow.answered;
 
-    values.forEach((valueData: any) => {
-      const value = String(valueData.value ?? "");
+    values.forEach((valueData) => {
+      const value = valueData.value;
 
-      const count = Number(valueData.count ?? 0);
+      const count = valueData.count;
 
       if (y + 12 > PAGE_HEIGHT - BOTTOM_MARGIN) {
         y = drawNewPage(doc, title);
@@ -216,7 +219,11 @@ function drawMatrix(
  * COMPOSITE - NÚMERO
  * ============================================================
  */
-function drawCompositeNumber(doc: jsPDF, y: number, field: any): number {
+function drawCompositeNumber(
+  doc: jsPDF,
+  y: number,
+  field: CompositeFieldBaseSummary,
+): number {
   const average = field.average;
   const min = field.min;
   const max = field.max;
@@ -241,12 +248,14 @@ function drawCompositeNumber(doc: jsPDF, y: number, field: any): number {
 
   y += 8;
 
-  const values = field.values ?? [];
+  const values = field.values.filter(
+    (value): value is number => typeof value === "number",
+  );
 
   if (values.length > 0) {
     const counts: Record<string, number> = {};
 
-    values.forEach((value: any) => {
+    values.forEach((value) => {
       const key = String(value);
 
       counts[key] = (counts[key] ?? 0) + 1;
@@ -272,8 +281,30 @@ function drawCompositeNumber(doc: jsPDF, y: number, field: any): number {
  * COMPOSITE - OPCIONES
  * ============================================================
  */
-function drawCompositeOptions(doc: jsPDF, y: number, field: any): number {
-  const values = field.values ?? [];
+function isCompositeChoiceValue(
+  value: unknown,
+): value is { value: string; count: number } {
+  return (
+    isRecord(value) &&
+    typeof value.value === "string" &&
+    typeof value.count === "number"
+  );
+}
+
+function isChoiceQuestion(
+  question: QuestionSummary,
+): question is ChoiceQuestionSummary {
+  return ["RADIO", "CHECKBOX", "SELECT", "MULTISELECT", "SCALE"].includes(
+    question.type,
+  );
+}
+
+function drawCompositeOptions(
+  doc: jsPDF,
+  y: number,
+  field: CompositeFieldBaseSummary,
+): number {
+  const values = field.values.filter(isCompositeChoiceValue);
 
   if (values.length === 0) {
     doc.setFont("helvetica", "normal");
@@ -285,24 +316,15 @@ function drawCompositeOptions(doc: jsPDF, y: number, field: any): number {
     return y + 10;
   }
 
-  const total = values.reduce(
-    (acc: number, item: any) => acc + Number(item.count ?? 0),
-    0,
-  );
+  const total = values.reduce((acc, item) => acc + item.count, 0);
 
-  values.forEach((item: any) => {
+  values.forEach((item) => {
     if (y + 12 > PAGE_HEIGHT - BOTTOM_MARGIN) {
       doc.addPage();
       y = TOP_MARGIN;
     }
 
-    y = drawPercentageRow(
-      doc,
-      y,
-      String(item.value ?? ""),
-      Number(item.count ?? 0),
-      total,
-    );
+    y = drawPercentageRow(doc, y, item.value, item.count, total);
   });
 
   return y + 6;
@@ -313,8 +335,14 @@ function drawCompositeOptions(doc: jsPDF, y: number, field: any): number {
  * COMPOSITE - TEXTO / EMAIL / FECHA
  * ============================================================
  */
-function drawCompositeText(doc: jsPDF, y: number, field: any): number {
-  const values = field.values ?? [];
+function drawCompositeText(
+  doc: jsPDF,
+  y: number,
+  field: CompositeFieldBaseSummary,
+): number {
+  const values = field.values.filter(
+    (value): value is string => typeof value === "string",
+  );
 
   if (values.length === 0) {
     doc.setFont("helvetica", "normal");
@@ -326,8 +354,8 @@ function drawCompositeText(doc: jsPDF, y: number, field: any): number {
     return y + 10;
   }
 
-  values.forEach((value: any) => {
-    const text = String(value ?? "");
+  values.forEach((value) => {
+    const text = value;
 
     const lines = doc.splitTextToSize(`• ${text}`, CONTENT_WIDTH - 25);
 
@@ -358,9 +386,13 @@ function drawCompositeText(doc: jsPDF, y: number, field: any): number {
 function drawComposite(
   doc: jsPDF,
   y: number,
-  question: any,
+  question: CompositeQuestionSummary,
   title: string,
 ): number {
+  if (question.isRepeatable) {
+    return drawRepeatableComposite(doc, y, question, title);
+  }
+
   const fields = question.answers ?? [];
 
   if (fields.length === 0) {
@@ -373,8 +405,8 @@ function drawComposite(
     return y + 12;
   }
 
-  fields.forEach((field: any) => {
-    const fieldLabel = field.label ?? field.helpText ?? "Campo";
+  fields.forEach((field) => {
+    const fieldLabel = field.label || "Campo";
 
     /*
      * Comprobar espacio para el nombre
@@ -405,11 +437,10 @@ function drawComposite(
     if (fieldType === "NUMBER") {
       y = drawCompositeNumber(doc, y, field);
     } else if (
-
-    /*
-     * SELECT / RADIO / SCALE /
-     * CHECKBOX / MULTISELECT
-     */
+      /*
+       * SELECT / RADIO / SCALE /
+       * CHECKBOX / MULTISELECT
+       */
       fieldType === "SELECT" ||
       fieldType === "RADIO" ||
       fieldType === "SCALE" ||
@@ -418,10 +449,9 @@ function drawComposite(
     ) {
       y = drawCompositeOptions(doc, y, field);
     } else {
-
-    /*
-     * TEXT / EMAIL / DATE / OTROS
-     */
+      /*
+       * TEXT / EMAIL / DATE / OTROS
+       */
       y = drawCompositeText(doc, y, field);
     }
 
@@ -438,6 +468,125 @@ function drawComposite(
   return y + 5;
 }
 
+function drawRepeatableComposite(
+  doc: jsPDF,
+  initialY: number,
+  question: CompositeQuestionSummary,
+  title: string,
+): number {
+  const fields = question.repeatableFields ?? [];
+  const responses = question.responses ?? [];
+
+  if (fields.length === 0 || responses.length === 0) {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.setTextColor(...TEXT_COLOR);
+    doc.text(
+      fields.length === 0
+        ? "La tabla no tiene columnas configuradas"
+        : "Sin respuestas registradas",
+      22,
+      initialY,
+    );
+    return initialY + 12;
+  }
+
+  let y = initialY;
+  const tableX = MARGIN_X + 4;
+  const tableWidth = CONTENT_WIDTH - 8;
+  const numberColumnWidth = 12;
+  const fieldColumnWidth = (tableWidth - numberColumnWidth) / fields.length;
+  const pageBottom = PAGE_HEIGHT - BOTTOM_MARGIN;
+  const headers = ["#", ...fields.map((field) => field.label)];
+
+  const drawTableHeader = () => {
+    const headerLines = headers.map((header, index) =>
+      doc.splitTextToSize(
+        header || "Campo",
+        (index === 0 ? numberColumnWidth : fieldColumnWidth) - 4,
+      ),
+    );
+    const headerHeight =
+      Math.max(...headerLines.map((lines) => lines.length), 1) * 4 + 4;
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    doc.setTextColor(...TEXT_COLOR);
+    doc.setDrawColor(...BORDER);
+
+    let x = tableX;
+    headerLines.forEach((lines, index) => {
+      const width = index === 0 ? numberColumnWidth : fieldColumnWidth;
+      doc.rect(x, y, width, headerHeight, "S");
+      doc.text(lines, x + 2, y + 4);
+      x += width;
+    });
+
+    y += headerHeight;
+  };
+
+  responses.forEach((response) => {
+    if (y + 18 > pageBottom) {
+      y = drawNewPage(doc, title);
+    }
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.setTextColor(...PURPLE);
+    const interviewLabel = `Entrevista N.º ${
+      formatInterviewNumber(response.interviewNumber) || "sin número"
+    }`;
+    doc.text(interviewLabel, tableX, y);
+    y += 6;
+
+    drawTableHeader();
+
+    response.rows.forEach((row, rowIndex) => {
+      const values = [
+        String(rowIndex + 1),
+        ...fields.map((field) => String(row[field.id] ?? "")),
+      ];
+      const lines = values.map((value, index) =>
+        doc.splitTextToSize(
+          value,
+          (index === 0 ? numberColumnWidth : fieldColumnWidth) - 4,
+        ),
+      );
+      const rowHeight =
+        Math.max(...lines.map((cellLines) => cellLines.length), 1) * 4 + 4;
+
+      if (y + rowHeight > pageBottom) {
+        y = drawNewPage(doc, title);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(10);
+        doc.setTextColor(...PURPLE);
+        doc.text(`${interviewLabel} (continuación)`, tableX, y);
+        y += 6;
+        drawTableHeader();
+      }
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(...TEXT_COLOR);
+      doc.setDrawColor(...BORDER);
+
+      let x = tableX;
+      lines.forEach((cellLines, index) => {
+        const width = index === 0 ? numberColumnWidth : fieldColumnWidth;
+        doc.rect(x, y, width, rowHeight, "S");
+        doc.text(cellLines, x + 2, y + 4);
+        x += width;
+      });
+
+      y += rowHeight;
+    });
+
+    y += 7;
+  });
+
+  return y + 4;
+}
+
 /**
  * ============================================================
  * PREGUNTAS
@@ -446,13 +595,12 @@ function drawComposite(
 export function drawQuestions(
   doc: jsPDF,
   initialY: number,
-  questions: any[],
+  questions: QuestionSummary[],
 ): number {
   let y = initialY;
 
   questions.forEach((question) => {
     const title = getQuestionTitle(question);
-    const type = getQuestionType(question);
     const answers = getAnswers(question);
 
     /*
@@ -509,7 +657,7 @@ export function drawQuestions(
      * ==========================================
      */
 
-    if (type === "MATRIX") {
+    if (question.type === "MATRIX") {
       y = drawMatrix(doc, y, question, title);
 
       return;
@@ -521,7 +669,7 @@ export function drawQuestions(
      * ==========================================
      */
 
-    if (type === "COMPOSITE") {
+    if (question.type === "COMPOSITE") {
       y = drawComposite(doc, y, question, title);
 
       return;
@@ -555,17 +703,15 @@ export function drawQuestions(
      * ==========================================
      */
 
-    if (isOptionQuestion(type)) {
-      const total = answers.reduce((acc: number, answer: any) => {
-        const count = Number(answer?.count ?? 0);
+    if (isChoiceQuestion(question)) {
+      const total = question.answers.reduce(
+        (acc, answer) => acc + answer.count,
+        0,
+      );
 
-        return acc + (Number.isFinite(count) ? count : 0);
-      }, 0);
-
-      answers.forEach((answer: any) => {
+      question.answers.forEach((answer) => {
         const label = getAnswerLabel(answer);
-
-        const count = Number(answer?.count ?? 0);
+        const count = answer.count;
 
         const percent = total === 0 ? 0 : Math.round((count / total) * 100);
 
@@ -597,7 +743,7 @@ export function drawQuestions(
          * BARRA GRIS
          */
 
-        doc.setFillColor(230);
+        doc.setFillColor(230, 230, 230);
 
         doc.roundedRect(70, y - 3, 90, 4, 2, 2, "F");
 
@@ -635,7 +781,7 @@ export function drawQuestions(
      * ==========================================
      */
 
-    answers.forEach((answer: any) => {
+    answers.forEach((answer) => {
       const value = getAnswerLabel(answer);
 
       const lines = doc.splitTextToSize(`• ${value}`, CONTENT_WIDTH - 16);

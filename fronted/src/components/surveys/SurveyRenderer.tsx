@@ -7,13 +7,16 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
+import { useCallback, useEffect, useRef } from "react";
 
 import QuestionRenderer from "../interviewer/QuestionRenderer";
+import type { Survey } from "../../types/surveys";
+import { shouldShowConditionalQuestion } from "../../utils/conditionalQuestions";
 
 interface Props {
-  survey: any;
-  answers: Record<string, any>;
-  onAnswer: (questionId: string, value: any) => void;
+  survey: Survey;
+  answers: Record<string, unknown>;
+  onAnswer: (questionId: string, value: unknown) => void;
   onFinish?: () => void;
   loading?: boolean;
 }
@@ -25,33 +28,16 @@ export default function SurveyRenderer({
   onFinish,
   loading,
 }: Props) {
-  const shouldShowQuestion = (question: any) => {
-    if (!question.showWhenQuestionId) {
-      return true;
-    }
-
-    const controllingAnswer = answers[question.showWhenQuestionId];
-
-    if (
-      controllingAnswer === undefined ||
-      controllingAnswer === null ||
-      controllingAnswer === ""
-    ) {
-      return false;
-    }
-
-    // RADIO / SELECT
-    if (typeof controllingAnswer === "string") {
-      return controllingAnswer === question.showWhenValue;
-    }
-
-    // CHECKBOX / MULTISELECT
-    if (Array.isArray(controllingAnswer)) {
-      return controllingAnswer.includes(question.showWhenValue);
-    }
-
-    return false;
-  };
+  const questions = survey.sections.flatMap((section) => section.questions);
+  const onAnswerRef = useRef(onAnswer);
+  useEffect(() => {
+    onAnswerRef.current = onAnswer;
+  }, [onAnswer]);
+  const handleAnswer = useCallback(
+    (questionId: string, value: unknown) =>
+      onAnswerRef.current(questionId, value),
+    [],
+  );
 
   return (
     <Box
@@ -108,7 +94,7 @@ export default function SurveyRenderer({
 
           {/* SECCIONES DE LA ENCUESTA */}
           <Stack spacing={4}>
-            {survey.sections?.map((section: any) => (
+            {survey.sections?.map((section) => (
               <Card
                 key={section.id}
                 elevation={2}
@@ -125,14 +111,42 @@ export default function SurveyRenderer({
                   {/* PREGUNTAS */}
                   <Stack spacing={4}>
                     {section.questions
-                      ?.filter(shouldShowQuestion)
-                      .map((question: any) => (
-                        <QuestionRenderer
-                          key={question.id}
-                          question={question}
-                          value={answers[question.id]}
-                          onChange={onAnswer}
-                        />
+                      ?.filter((question) =>
+                        shouldShowConditionalQuestion(
+                          question,
+                          answers,
+                          questions,
+                        ),
+                      )
+                      .map((question) => (
+                        <Box key={question.id}>
+                          <Typography fontWeight="medium" mb={0.5}>
+                            {question.title}
+                            {question.required && (
+                              <Typography component="span" color="error">
+                                {" *"}
+                              </Typography>
+                            )}
+                          </Typography>
+                          {question.description && (
+                            <Typography
+                              variant="body2"
+                              color="text.secondary"
+                              sx={{
+                                whiteSpace: "pre-line",
+                                mb: 1.5,
+                              }}
+                            >
+                              {question.description}
+                            </Typography>
+                          )}
+                          <QuestionRenderer
+                            question={question}
+                            value={answers[question.id]}
+                            onChange={handleAnswer}
+                            showTitle={false}
+                          />
+                        </Box>
                       ))}
                   </Stack>
 

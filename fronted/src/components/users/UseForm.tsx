@@ -4,9 +4,10 @@ import { Box, Button, MenuItem, Stack, TextField } from "@mui/material";
 
 import { toast } from "react-hot-toast";
 
-import type { CreateUserData } from "../../service/users.service";
+import type { CreateUserData, User } from "../../service/users.service";
 
 interface Props {
+  user?: User | null;
   loading?: boolean;
   onSubmit: (data: CreateUserData) => Promise<void>;
   onCancel: () => void;
@@ -27,34 +28,77 @@ const fieldSx = {
   },
 };
 
+function getApiErrorMessage(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null || !("response" in error)) {
+    return undefined;
+  }
+
+  const response = error.response;
+  if (
+    typeof response !== "object" ||
+    response === null ||
+    !("data" in response)
+  ) {
+    return undefined;
+  }
+
+  const data = response.data;
+  if (typeof data !== "object" || data === null || !("message" in data)) {
+    return undefined;
+  }
+
+  return typeof data.message === "string" ? data.message : undefined;
+}
+
 export default function UserForm({
+  user,
   loading = false,
   onSubmit,
   onCancel,
 }: Props) {
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
-  const [email, setEmail] = useState("");
+  const isEditing = Boolean(user);
+
+  const [firstName, setFirstName] = useState(user?.firstName ?? "");
+  const [lastName, setLastName] = useState(user?.lastName ?? "");
+  const [email, setEmail] = useState(user?.email ?? "");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState("INTERVIEWER");
+  const [role, setRole] = useState<CreateUserData["role"]>(
+    user?.role && user.role !== "ADMIN"
+      ? (user.role as CreateUserData["role"])
+      : "INTERVIEWER",
+  );
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
 
     try {
-      await onSubmit({
+      const payload: CreateUserData = {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         email: email.trim(),
-        password,
         role,
-      });
+      };
 
-      toast.success("Usuario creado correctamente");
+      if (password.trim()) {
+        payload.password = password.trim();
+      }
+
+      await onSubmit(payload);
+
+      toast.success(
+        isEditing
+          ? "Usuario actualizado correctamente"
+          : "Usuario creado correctamente",
+      );
 
       onCancel();
-    } catch (error) {
-      toast.error("Error al crear el usuario");
+    } catch (error: unknown) {
+      const msg =
+        getApiErrorMessage(error) ??
+        (isEditing
+          ? "Error al actualizar el usuario"
+          : "Error al crear el usuario");
+      toast.error(msg);
     }
   };
 
@@ -107,12 +151,17 @@ export default function UserForm({
 
         {/* CONTRASEÑA */}
         <TextField
-          label="Contraseña"
+          label={isEditing ? "Nueva contraseña (opcional)" : "Contraseña"}
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           fullWidth
-          required
+          required={!isEditing}
+          helperText={
+            isEditing
+              ? "Dejá en blanco si no querés cambiar la contraseña"
+              : undefined
+          }
           sx={fieldSx}
         />
 
@@ -121,15 +170,15 @@ export default function UserForm({
           select
           label="Rol"
           value={role}
-          onChange={(e) => setRole(e.target.value)}
+          onChange={(e) => setRole(e.target.value as CreateUserData["role"])}
           fullWidth
           sx={fieldSx}
         >
-          <MenuItem value="ADMIN">Administrador</MenuItem>
-
           <MenuItem value="EDITOR">Editor</MenuItem>
 
-          <MenuItem value="INTERVIEWER">Entrevistador</MenuItem>
+          <MenuItem value="INTERVIEWER">Encuestador</MenuItem>
+
+          <MenuItem value="SUPERVISOR">Supervisor</MenuItem>
 
           <MenuItem value="VIEWER">Visualizador</MenuItem>
         </TextField>
@@ -173,7 +222,11 @@ export default function UserForm({
               },
             }}
           >
-            {loading ? "Guardando..." : "Crear usuario"}
+            {loading
+              ? "Guardando..."
+              : isEditing
+              ? "Guardar cambios"
+              : "Crear usuario"}
           </Button>
         </Stack>
       </Stack>

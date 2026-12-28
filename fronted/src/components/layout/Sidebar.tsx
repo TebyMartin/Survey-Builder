@@ -13,10 +13,11 @@ import DashboardIcon from "@mui/icons-material/Dashboard";
 import DescriptionIcon from "@mui/icons-material/Description";
 import PeopleIcon from "@mui/icons-material/People";
 import AssignmentTurnedInIcon from "@mui/icons-material/AssignmentTurnedIn";
+import FactCheckOutlinedIcon from "@mui/icons-material/FactCheckOutlined";
 import BarChartIcon from "@mui/icons-material/BarChart";
 import SettingsIcon from "@mui/icons-material/Settings";
 
-import { useAuth } from "../../contexts/AuthContext";
+import { useAuth } from "../../hooks/useAuth";
 import { NavLink } from "react-router-dom";
 
 const adminMenuItems = [
@@ -39,6 +40,11 @@ const adminMenuItems = [
     text: "Asignaciones",
     icon: <AssignmentTurnedInIcon />,
     path: "/dashboard/assignments",
+  },
+  {
+    text: "Entrevistas",
+    icon: <FactCheckOutlinedIcon />,
+    path: "/dashboard/interviews",
   },
   {
     text: "Reportes",
@@ -91,6 +97,14 @@ const interviewerMenuItems = [
   },
 ];
 
+const supervisorMenuItems = [
+  {
+    text: "Revisión de entrevistas",
+    icon: <AssignmentTurnedInIcon />,
+    path: "/dashboard/reviews",
+  },
+];
+
 export default function Sidebar() {
   const { user } = useAuth();
 
@@ -109,6 +123,10 @@ export default function Sidebar() {
       menuItems = interviewerMenuItems;
       break;
 
+    case "SUPERVISOR":
+      menuItems = supervisorMenuItems;
+      break;
+
     case "VIEWER":
       menuItems = viewerMenuItems;
       break;
@@ -118,21 +136,32 @@ export default function Sidebar() {
     <Box
       sx={{
         width: 260,
+        minWidth: 260,
         maxWidth: "100%",
       }}
     >
-      <Toolbar>
-        <Typography
-          variant="h6"
-          fontWeight="bold"
-          noWrap
+      <Toolbar
+        sx={{
+          justifyContent: "center",
+          px: 2,
+          minHeight: { xs: 90, sm: 90 },
+          height: 90,
+          flexShrink: 0,
+        }}
+      >
+        <Box
+          component="img"
+          src="/logo.jpeg"
+          alt="Survey Builder"
           sx={{
-            overflow: "hidden",
-            textOverflow: "ellipsis",
+            display: "block",
+            width: "100%",
+            maxWidth: 190,
+            height: 75,
+            objectFit: "contain",
+            mx: "auto",
           }}
-        >
-          Survey Builder
-        </Typography>
+        />
       </Toolbar>
 
       <Divider />

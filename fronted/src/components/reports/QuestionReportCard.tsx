@@ -1,3 +1,5 @@
+import { lazy, Suspense } from "react";
+import { Box, CircularProgress } from "@mui/material";
 import ChoiceSummary from "./question-types/ChoiceSummury";
 import DateSummary from "./question-types/DateSumary";
 import EmailSummary from "./question-types/EmailSumary";
@@ -5,8 +7,9 @@ import NpsSummary from "./question-types/NpsSummary";
 import NumberSummary from "./question-types/NumberSumary";
 import TextSummary from "./question-types/TextSummary";
 import type { QuestionSummary } from "../../types/report";
-import MatrixSummary from "./question-types/MatrixSumary";
 import CompositeSummary from "./question-types/CompositeSummary";
+
+const MatrixSummary = lazy(() => import("./question-types/MatrixSumary"));
 
 interface Props {
   question: QuestionSummary;
@@ -38,7 +41,24 @@ export default function QuestionReportCard({ question }: Props) {
       return <NpsSummary question={question} />;
 
     case "MATRIX":
-      return <MatrixSummary question={question} />;
+      return (
+        <Suspense
+          fallback={
+            <Box
+              sx={{
+                minHeight: 240,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <CircularProgress />
+            </Box>
+          }
+        >
+          <MatrixSummary question={question} />
+        </Suspense>
+      );
 
     case "COMPOSITE":
       return <CompositeSummary question={question} />;

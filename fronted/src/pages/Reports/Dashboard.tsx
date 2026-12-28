@@ -1,4 +1,5 @@
 import { useParams } from "react-router-dom";
+import { lazy, Suspense, useState } from "react";
 import {
   Box,
   Button,
@@ -9,7 +10,6 @@ import {
 
 import TableViewIcon from "@mui/icons-material/TableView";
 import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
-import PeopleIcon from "@mui/icons-material/People";
 import AssignmentTurnedInIcon from "@mui/icons-material/AssignmentTurnedIn";
 import ScheduleIcon from "@mui/icons-material/Schedule";
 import TodayIcon from "@mui/icons-material/Today";
@@ -19,20 +19,67 @@ import Grid from "@mui/material/Grid";
 
 import { useReportDashboard } from "../../hooks/useReportDashboard";
 
-import ResponsesChart from "../../components/reports/ResponsesChart";
 import KpiCard from "../../components/reports/KpiCard";
 import QuestionReportCard from "../../components/reports/QuestionReportCard";
-import LocationMap from "../../components/reports/LocationMap";
 
 import type { QuestionSummary } from "../../types/report";
 
-import { generateReportPdf } from "../../utils/pdf/generateReportPdf";
-import { generateReportExcel } from "../../utils/reports/generateReportExcel";
+import { getDashboard } from "../../service/reports.service";
+import { toast } from "react-hot-toast";
+
+const ResponsesChart = lazy(
+  () => import("../../components/reports/ResponsesChart"),
+);
+const LocationMap = lazy(() => import("../../components/reports/LocationMap"));
 
 export default function ReportDashboard() {
   const { surveyId } = useParams();
 
   const { data, isLoading } = useReportDashboard(surveyId!);
+  const [exportingExcel, setExportingExcel] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
+
+  const handlePdfExport = async () => {
+    if (!data) return;
+
+    setExportingPdf(true);
+    try {
+      const { generateReportPdf } = await import(
+        "../../utils/pdf/generateReportPdf"
+      );
+      await generateReportPdf(data);
+    } catch (error: unknown) {
+      console.error("No se pudo exportar el PDF:", error);
+      toast.error(
+        error instanceof Error ? error.message : "No se pudo exportar el PDF.",
+      );
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
+  const handleExcelExport = async () => {
+    if (!surveyId) return;
+
+    setExportingExcel(true);
+    try {
+      const currentDashboard = await getDashboard(surveyId);
+      const { generateReadableReportExcel } = await import(
+        "../../utils/reports/generateReadableReportExcel"
+      );
+      const exportStats = await generateReadableReportExcel(currentDashboard);
+      toast.success(
+        `Excel: ${exportStats.interviewCount} entrevistas, ${exportStats.savedAnswerCount} respuestas del servidor y ${exportStats.populatedResponseRowCount}/${exportStats.responseRowCount} filas con valor.`,
+      );
+    } catch (error: unknown) {
+      console.error("No se pudo exportar el Excel:", error);
+      toast.error(
+        error instanceof Error ? error.message : "No se pudo exportar el Excel.",
+      );
+    } finally {
+      setExportingExcel(false);
+    }
+  };
 
   const formatAverageTime = (seconds: number) => {
     const minutes = Math.floor(seconds / 60);
@@ -185,14 +232,15 @@ export default function ReportDashboard() {
             justifyContent="center"
             alignItems="stretch"
             width="100%"
-            maxWidth={520}
+            maxWidth={720}
           >
             <Button
               fullWidth
               variant="contained"
               color="secondary"
               startIcon={<PictureAsPdfIcon />}
-              onClick={() => generateReportPdf(data)}
+              onClick={handlePdfExport}
+              disabled={exportingPdf}
               sx={{
                 borderRadius: 3,
                 py: {
@@ -203,15 +251,22 @@ export default function ReportDashboard() {
                 boxShadow: 3,
               }}
             >
-              Exportar PDF
+              {exportingPdf ? "Generando PDF..." : "Exportar PDF"}
             </Button>
 
             <Button
               fullWidth
               variant="outlined"
               color="secondary"
-              startIcon={<TableViewIcon />}
-              onClick={() => generateReportExcel(data)}
+              startIcon={
+                exportingExcel ? (
+                  <CircularProgress size={18} color="inherit" />
+                ) : (
+                  <TableViewIcon />
+                )
+              }
+              onClick={handleExcelExport}
+              disabled={exportingExcel}
               sx={{
                 borderRadius: 3,
                 py: {
@@ -229,6 +284,7 @@ export default function ReportDashboard() {
             >
               Exportar Excel
             </Button>
+
           </Stack>
         </Stack>
       </Box>
@@ -246,17 +302,12 @@ export default function ReportDashboard() {
         {/* =====================================================
             KPIs
         ===================================================== */}
-
-        <Grid container spacing={{ xs: 1.5, sm: 2.5, md: 3 }}>
-          <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
-            <KpiCard
-              title="Respuestas"
-              value={data.stats.totalResponses}
-              icon={<PeopleIcon />}
-            />
-          </Grid>
-
-          <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
+        <Grid
+          container
+          spacing={{ xs: 1.5, sm: 2.5, md: 3 }}
+          justifyContent="center"
+        >
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
             <KpiCard
               title="Completadas"
               value={data.stats.completed}
@@ -265,7 +316,7 @@ export default function ReportDashboard() {
             />
           </Grid>
 
-          <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
             <KpiCard
               title="Tiempo promedio"
               value={formatAverageTime(data.stats.averageTime)}
@@ -274,7 +325,7 @@ export default function ReportDashboard() {
             />
           </Grid>
 
-          <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
             <KpiCard
               title="Última respuesta"
               value={data.stats.lastResponse ?? "-"}
@@ -289,7 +340,22 @@ export default function ReportDashboard() {
         ===================================================== */}
 
         <Box sx={{ width: "100%", minWidth: 0 }}>
-          <ResponsesChart data={data.responsesPerDay} />
+          <Suspense
+            fallback={
+              <Box
+                sx={{
+                  height: 456,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <CircularProgress />
+              </Box>
+            }
+          >
+            <ResponsesChart data={data.responsesPerDay} />
+          </Suspense>
         </Box>
 
         {/* =====================================================
@@ -322,7 +388,24 @@ export default function ReportDashboard() {
               borderRadius: 3,
             }}
           >
-            <LocationMap locations={data.locations} />
+            {data.locations.length > 0 && (
+              <Suspense
+                fallback={
+                  <Box
+                    sx={{
+                      height: 450,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <CircularProgress />
+                  </Box>
+                }
+              >
+                <LocationMap locations={data.locations} />
+              </Suspense>
+            )}
           </Box>
         </Box>
 
@@ -354,6 +437,10 @@ export default function ReportDashboard() {
           <Stack spacing={{ xs: 2, md: 3 }}>
             {data.questionSummaries
               .filter((question: QuestionSummary) => {
+                if (question.type === "COMPOSITE" && question.isRepeatable) {
+                  return (question.responses?.length ?? 0) > 0;
+                }
+
                 return question.answers.length > 0;
               })
               .map((question: QuestionSummary) => (

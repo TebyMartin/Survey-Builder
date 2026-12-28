@@ -1,4 +1,4 @@
-import jsPDF from "jspdf";
+import type jsPDF from "jspdf";
 
 export function drawChart(doc: jsPDF, y: number, chart: string | null) {
   doc.setFontSize(14);

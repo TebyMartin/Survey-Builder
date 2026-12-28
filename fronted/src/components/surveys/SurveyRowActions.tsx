@@ -19,9 +19,10 @@ import { useDeleteSurvey } from "../../hooks/useDeleteSurvey";
 import { useDuplicateSurvey } from "../../hooks/useDuplicateSurvey";
 
 import ConfirmDialog from "../users/ConfirmDialog";
+import type { Survey } from "../../types/surveys";
 
 interface Props {
-  survey: any;
+  survey: Survey;
 }
 
 export default function SurveyRowActions({ survey }: Props) {
@@ -68,13 +69,23 @@ export default function SurveyRowActions({ survey }: Props) {
         </Tooltip>
 
         {/* ELIMINAR */}
-        {survey.status === "DRAFT" && (
-          <Tooltip title="Eliminar">
-            <IconButton color="error" onClick={() => setConfirmOpen(true)}>
+        <Tooltip
+          title={
+            survey.responses
+              ? "No se puede eliminar una encuesta con respuestas"
+              : "Eliminar definitivamente"
+          }
+        >
+          <span>
+            <IconButton
+              color="error"
+              disabled={Boolean(survey.responses)}
+              onClick={() => setConfirmOpen(true)}
+            >
               <DeleteIcon />
             </IconButton>
-          </Tooltip>
-        )}
+          </span>
+        </Tooltip>
 
         {/* ARCHIVAR */}
         {survey.status === "PUBLISHED" && (
@@ -128,9 +139,10 @@ export default function SurveyRowActions({ survey }: Props) {
           }
         }}
         title="Eliminar encuesta"
-        message={`¿Desea eliminar la encuesta "${survey.title}"?`}
+        message={`¿Desea eliminar definitivamente la encuesta "${survey.title}"? Esta acción es irreversible y también eliminará sus secciones, preguntas y asignaciones. Las encuestas con respuestas registradas no pueden eliminarse; archivá la encuesta para conservar su historial.`}
         confirmText="Eliminar"
         confirmColor="error"
+        disabled={deleteSurveyMutation.isPending}
         onConfirm={async () => {
           try {
             await deleteSurveyMutation.mutateAsync(survey.id);
@@ -141,7 +153,20 @@ export default function SurveyRowActions({ survey }: Props) {
           } catch (error) {
             console.error(error);
 
-            toast.error("No se pudo eliminar la encuesta");
+            const apiMessage =
+              typeof error === "object" &&
+              error !== null &&
+              "response" in error &&
+              typeof error.response === "object" &&
+              error.response !== null &&
+              "data" in error.response &&
+              typeof error.response.data === "object" &&
+              error.response.data !== null &&
+              "message" in error.response.data &&
+              typeof error.response.data.message === "string"
+                ? error.response.data.message
+                : "No se pudo eliminar la encuesta";
+            toast.error(apiMessage);
           }
         }}
       />

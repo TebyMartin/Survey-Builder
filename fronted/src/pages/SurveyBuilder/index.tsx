@@ -1,12 +1,11 @@
 import { Box, CircularProgress, Typography } from "@mui/material";
 import { useParams } from "react-router-dom";
+import { useMemo, useState } from "react";
 
 import BuilderHeader from "../../components/builder/BuilderHeader";
 import BuilderToolbar from "../../components/builder/BuilderToolbar";
 import EmptyBuilder from "../../components/builder/EmptyBuilder";
-import { useEffect, useState } from "react";
-
-import { DndContext, closestCenter } from "@dnd-kit/core";
+import { DndContext, closestCenter, type DragEndEvent } from "@dnd-kit/core";
 
 import {
   SortableContext,
@@ -22,16 +21,34 @@ import { useBuilder } from "../../hooks/useBuilder";
 export default function SurveyBuilder() {
   const { id } = useParams();
 
-  const { data, isLoading } = useBuilder(id!);
-  const [sections, setSections] = useState<any[]>([]);
+  if (!id) {
+    return <Typography>No se encontró la encuesta.</Typography>;
+  }
 
+  return <SurveyBuilderContent key={id} id={id} />;
+}
+
+function SurveyBuilderContent({ id }: { id: string }) {
+  const { data, isLoading } = useBuilder(id);
+  const [reorderedSectionIds, setReorderedSectionIds] = useState<string[] | null>(
+    null,
+  );
+  const sections = useMemo(() => {
+    const serverSections = data?.sections ?? [];
+    if (!reorderedSectionIds) return serverSections;
+
+    const positionById = new Map(
+      reorderedSectionIds.map((sectionId, index) => [sectionId, index]),
+    );
+    return [...serverSections].sort((left, right) => {
+      const leftPosition =
+        positionById.get(left.id) ?? reorderedSectionIds.length + left.order;
+      const rightPosition =
+        positionById.get(right.id) ?? reorderedSectionIds.length + right.order;
+      return leftPosition - rightPosition;
+    });
+  }, [data?.sections, reorderedSectionIds]);
   const reorderMutation = useReorderSections();
-
-  useEffect(() => {
-    if (data) {
-      setSections(data.sections);
-    }
-  }, [data]);
 
   if (isLoading) {
     return <CircularProgress />;
@@ -40,7 +57,7 @@ export default function SurveyBuilder() {
   if (!data) {
     return <Typography>No se encontró la encuesta.</Typography>;
   }
-  function handleDragEnd(event: any) {
+  function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event;
 
     if (!over) return;
@@ -51,15 +68,22 @@ export default function SurveyBuilder() {
 
     const newIndex = sections.findIndex((s) => s.id === over.id);
 
+    if (oldIndex < 0 || newIndex < 0) return;
+
     const reordered = arrayMove(sections, oldIndex, newIndex);
 
-    setSections(reordered);
+    const previousOrder = sections.map((section) => section.id);
+    const reorderedIds = reordered.map((section) => section.id);
+    setReorderedSectionIds(reorderedIds);
 
     reorderMutation.mutate(
-      reordered.map((section, index) => ({
-        id: section.id,
+      reorderedIds.map((sectionId, index) => ({
+        id: sectionId,
         order: index,
       })),
+      {
+        onError: () => setReorderedSectionIds(previousOrder),
+      },
     );
   }
   return (

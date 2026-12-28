@@ -147,7 +147,7 @@ export default function Register() {
       navigate("/dashboard", {
         replace: true,
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error(error);
     }
   };
@@ -190,7 +190,7 @@ export default function Register() {
               </Typography>
 
               <Typography color="text.secondary" mt={1}>
-                Creá tu organización y comenzá a utilizar Survey Builder.
+                Creá tu organización y comenzá a utilizar la aplicación.
               </Typography>
             </Box>
 

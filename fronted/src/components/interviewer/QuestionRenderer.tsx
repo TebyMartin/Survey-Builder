@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { MenuItem, TextField, Typography } from "@mui/material";
 import { RadioGroup, FormControlLabel, Radio } from "@mui/material";
 import { Checkbox } from "@mui/material";
@@ -5,23 +6,39 @@ import { Rating } from "@mui/material";
 import { Button, Stack } from "@mui/material";
 import { Select, OutlinedInput } from "@mui/material";
 import { Box } from "@mui/material";
+import type { SurveyQuestion } from "../../types/surveys";
+import RepeatableCompositeTable from "../common/RepeatableCompositeTable";
 
 interface Props {
-  question: any;
-  value: any;
-  onChange: (questionId: string, value: any) => void;
+  question: SurveyQuestion;
+  value: unknown;
+  onChange: (questionId: string, value: unknown) => void;
+  showTitle?: boolean;
 }
 
-export default function QuestionRenderer({ question, value, onChange }: Props) {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function QuestionRenderer({
+  question,
+  value,
+  onChange,
+  showTitle = true,
+}: Props) {
+  const inputValue =
+    typeof value === "string" || typeof value === "number" ? value : "";
+  const valueRecord = isRecord(value) ? value : {};
+
   switch (question.type) {
     case "SHORT_TEXT":
       return (
         <TextField
           fullWidth
-          label={question.title}
+          label={showTitle ? question.title : undefined}
           placeholder={question.placeholder}
           required={question.required}
-          value={value || ""}
+          value={inputValue}
           onChange={(e) => onChange(question.id, e.target.value)}
         />
       );
@@ -31,9 +48,9 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
         <TextField
           fullWidth
           type="number"
-          label={question.title}
+          label={showTitle ? question.title : undefined}
           required={question.required}
-          value={value || ""}
+          value={inputValue}
           onChange={(e) => onChange(question.id, Number(e.target.value))}
         />
       );
@@ -44,10 +61,10 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
           fullWidth
           multiline
           rows={4}
-          label={question.title}
+          label={showTitle ? question.title : undefined}
           placeholder={question.placeholder}
           required={question.required}
-          value={value || ""}
+          value={inputValue}
           onChange={(e) => onChange(question.id, e.target.value)}
         />
       );
@@ -57,8 +74,8 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
         <TextField
           fullWidth
           type="email"
-          label={question.title}
-          value={value || ""}
+          label={showTitle ? question.title : undefined}
+          value={inputValue}
           onChange={(e) => onChange(question.id, e.target.value)}
         />
       );
@@ -68,8 +85,8 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
         <TextField
           fullWidth
           type="tel"
-          label={question.title}
-          value={value || ""}
+          label={showTitle ? question.title : undefined}
+          value={inputValue}
           onChange={(e) => onChange(question.id, e.target.value)}
         />
       );
@@ -79,8 +96,8 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
         <TextField
           fullWidth
           type="date"
-          label={question.title}
-          value={value || ""}
+          label={showTitle ? question.title : undefined}
+          value={inputValue}
           InputLabelProps={{
             shrink: true,
           }}
@@ -91,13 +108,13 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
     case "RADIO":
       return (
         <>
-          <Typography mb={1}>{question.title}</Typography>
+          {showTitle && <Typography mb={1}>{question.title}</Typography>}
 
           <RadioGroup
             value={value ?? ""}
             onChange={(e) => onChange(question.id, e.target.value)}
           >
-            {question.options?.map((option: any) => (
+            {question.options?.map((option) => (
               <FormControlLabel
                 key={option.id}
                 value={option.id}
@@ -110,14 +127,19 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
       );
 
     case "CHECKBOX": {
-      const selectedOptions: string[] = value?.options ?? [];
-      const otherText: string = value?.otherText ?? "";
+      const selectedOptions = Array.isArray(valueRecord.options)
+        ? valueRecord.options.filter(
+            (option): option is string => typeof option === "string",
+          )
+        : [];
+      const otherText =
+        typeof valueRecord.otherText === "string" ? valueRecord.otherText : "";
 
       return (
         <>
-          <Typography mb={1}>{question.title}</Typography>
+          {showTitle && <Typography mb={1}>{question.title}</Typography>}
 
-          {question.options?.map((option: any) => {
+          {question.options?.map((option) => {
             const checked = selectedOptions.includes(option.id);
 
             return (
@@ -177,11 +199,11 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
         <TextField
           select
           fullWidth
-          label={question.title}
+          label={showTitle ? question.title : undefined}
           value={value ?? ""}
           onChange={(e) => onChange(question.id, e.target.value)}
         >
-          {question.options?.map((option: any) => (
+          {question.options?.map((option) => (
             <MenuItem key={option.id} value={option.id}>
               {option.label}
             </MenuItem>
@@ -192,10 +214,10 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
     case "SCALE":
       return (
         <>
-          <Typography mb={1}>{question.title}</Typography>
+          {showTitle && <Typography mb={1}>{question.title}</Typography>}
 
           <Rating
-            value={value ?? 0}
+            value={typeof value === "number" ? value : 0}
             onChange={(_, newValue) => onChange(question.id, newValue)}
           />
         </>
@@ -204,7 +226,7 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
     case "NPS":
       return (
         <>
-          <Typography mb={2}>{question.title}</Typography>
+          {showTitle && <Typography mb={2}>{question.title}</Typography>}
 
           <Stack direction="row" spacing={1} flexWrap="wrap">
             {Array.from({ length: 11 }, (_, i) => (
@@ -225,7 +247,7 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
         <TextField
           fullWidth
           type="time"
-          label={question.title}
+          label={showTitle ? question.title : undefined}
           value={value || ""}
           InputLabelProps={{
             shrink: true,
@@ -239,7 +261,7 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
         <TextField
           fullWidth
           type="datetime-local"
-          label={question.title}
+          label={showTitle ? question.title : undefined}
           value={value || ""}
           InputLabelProps={{
             shrink: true,
@@ -253,12 +275,12 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
         <Select
           multiple
           fullWidth
-          value={value ?? []}
+          value={Array.isArray(value) ? value : []}
           input={<OutlinedInput />}
           onChange={(e) => onChange(question.id, e.target.value)}
           displayEmpty
         >
-          {question.options?.map((option: any) => (
+          {question.options?.map((option) => (
             <MenuItem key={option.id} value={option.id}>
               {option.label}
             </MenuItem>
@@ -269,9 +291,9 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
     case "MATRIX":
       return (
         <Stack spacing={2}>
-          <Typography>{question.title}</Typography>
+          {showTitle && <Typography>{question.title}</Typography>}
 
-          {question.matrixRows?.map((row: any) => (
+          {question.matrixRows?.map((row) => (
             <Box
               key={row.id}
               sx={{
@@ -285,10 +307,10 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
               <TextField
                 type="number"
                 size="small"
-                value={value?.[row.id] ?? ""}
+                value={String(valueRecord[row.id] ?? "")}
                 onChange={(e) =>
                   onChange(question.id, {
-                    ...(value ?? {}),
+                    ...valueRecord,
                     [row.id]: e.target.value,
                   })
                 }
@@ -305,11 +327,28 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
     case "COMPOSITE":
       console.log("🟣 COMPOSITE ENTREVISTADOR:", question);
 
+      if (question.isRepeatable) {
+        return (
+          <Stack spacing={2}>
+            {showTitle && (
+              <Typography fontWeight="bold">{question.title}</Typography>
+            )}
+            <RepeatableCompositeTable
+              fields={question.compositeFields ?? []}
+              value={valueRecord}
+              onChange={(updated) => onChange(question.id, updated)}
+            />
+          </Stack>
+        );
+      }
+
       return (
         <Stack spacing={2}>
-          <Typography fontWeight="bold">{question.title}</Typography>
+          {showTitle && (
+            <Typography fontWeight="bold">{question.title}</Typography>
+          )}
 
-          {question.compositeFields?.map((field: any) => {
+          {question.compositeFields?.map((field) => {
             console.log("🟢 CAMPO COMPOSITE:", field);
 
             const fieldValue = value?.[field.id] ?? "";
@@ -330,7 +369,7 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
                     value={fieldValue}
                     onChange={(e) =>
                       onChange(question.id, {
-                        ...(value ?? {}),
+                        ...valueRecord,
                         [field.id]: e.target.value,
                       })
                     }
@@ -350,7 +389,7 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
                     value={fieldValue}
                     onChange={(e) =>
                       onChange(question.id, {
-                        ...(value ?? {}),
+                        ...valueRecord,
                         [field.id]: e.target.value,
                       })
                     }
@@ -368,7 +407,7 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
                     value={fieldValue}
                     onChange={(e) =>
                       onChange(question.id, {
-                        ...(value ?? {}),
+                        ...valueRecord,
                         [field.id]: e.target.value,
                       })
                     }
@@ -387,7 +426,7 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
                     value={fieldValue}
                     onChange={(e) =>
                       onChange(question.id, {
-                        ...(value ?? {}),
+                        ...valueRecord,
                         [field.id]: e.target.value,
                       })
                     }
@@ -406,7 +445,7 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
                     value={fieldValue}
                     onChange={(e) =>
                       onChange(question.id, {
-                        ...(value ?? {}),
+                        ...valueRecord,
                         [field.id]: e.target.value,
                       })
                     }
@@ -427,7 +466,7 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
                     }}
                     onChange={(e) =>
                       onChange(question.id, {
-                        ...(value ?? {}),
+                        ...valueRecord,
                         [field.id]: e.target.value,
                       })
                     }
@@ -448,7 +487,7 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
                     }}
                     onChange={(e) =>
                       onChange(question.id, {
-                        ...(value ?? {}),
+                        ...valueRecord,
                         [field.id]: e.target.value,
                       })
                     }
@@ -469,7 +508,7 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
                     }}
                     onChange={(e) =>
                       onChange(question.id, {
-                        ...(value ?? {}),
+                        ...valueRecord,
                         [field.id]: e.target.value,
                       })
                     }
@@ -485,12 +524,12 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
                       value={fieldValue}
                       onChange={(e) =>
                         onChange(question.id, {
-                          ...(value ?? {}),
+                          ...valueRecord,
                           [field.id]: e.target.value,
                         })
                       }
                     >
-                      {field.options?.map((option: any) => (
+                      {field.options?.map((option) => (
                         <FormControlLabel
                           key={option.id ?? option.value}
                           value={option.value}
@@ -503,13 +542,19 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
                 );
 
               case "CHECKBOX": {
-                const selectedOptions: string[] = fieldValue?.options ?? [];
+                const selectedOptions =
+                  isRecord(fieldValue) && Array.isArray(fieldValue.options)
+                    ? fieldValue.options.filter(
+                        (option): option is string =>
+                          typeof option === "string",
+                      )
+                    : [];
 
                 return (
                   <Box key={field.id}>
                     <Typography mb={1}>{fieldLabel}</Typography>
 
-                    {field.options?.map((option: any) => {
+                    {field.options?.map((option) => {
                       const checked = selectedOptions.includes(option.value);
 
                       return (
@@ -530,7 +575,7 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
                                 }
 
                                 onChange(question.id, {
-                                  ...(value ?? {}),
+                                  ...valueRecord,
                                   [field.id]: {
                                     options: newOptions,
                                   },
@@ -557,12 +602,12 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
                     value={fieldValue}
                     onChange={(e) =>
                       onChange(question.id, {
-                        ...(value ?? {}),
+                        ...valueRecord,
                         [field.id]: e.target.value,
                       })
                     }
                   >
-                    {field.options?.map((option: any) => (
+                    {field.options?.map((option) => (
                       <MenuItem
                         key={option.id ?? option.value}
                         value={option.value}
@@ -583,12 +628,12 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
                     input={<OutlinedInput />}
                     onChange={(e) =>
                       onChange(question.id, {
-                        ...(value ?? {}),
+                        ...valueRecord,
                         [field.id]: e.target.value,
                       })
                     }
                   >
-                    {field.options?.map((option: any) => (
+                    {field.options?.map((option) => (
                       <MenuItem
                         key={option.id ?? option.value}
                         value={option.value}
@@ -608,7 +653,7 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
                       value={fieldValue || 0}
                       onChange={(_, newValue) =>
                         onChange(question.id, {
-                          ...(value ?? {}),
+                          ...valueRecord,
                           [field.id]: newValue,
                         })
                       }
@@ -628,7 +673,7 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
                           variant={fieldValue === i ? "contained" : "outlined"}
                           onClick={() =>
                             onChange(question.id, {
-                              ...(value ?? {}),
+                              ...valueRecord,
                               [field.id]: i,
                             })
                           }
@@ -655,3 +700,5 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
       return <div>Tipo "{question.type}" todavía no implementado.</div>;
   }
 }
+
+export default memo(QuestionRenderer);

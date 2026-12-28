@@ -1,6 +1,10 @@
 import { SubmissionRepository } from "./repository";
 import { SurveyRepository } from "../surverys/repository";
 import { AssignmentsRepository } from "../assignments/repository";
+import {
+  buildConditionalAnswers,
+  isQuestionVisible,
+} from "./conditionalQuestions";
 
 const repository = new SubmissionRepository();
 const surveyRepository = new SurveyRepository();
@@ -15,6 +19,32 @@ export class SubmissionService {
     return repository.getResults(surveyId, organizationId);
   }
 
+  async findForReview(organizationId: string) {
+    return repository.findForReview(organizationId);
+  }
+
+  async findForAdmin(organizationId: string) {
+    return repository.findForAdmin(organizationId);
+  }
+
+  async requestReview(
+    submissionId: string,
+    supervisorId: string,
+    organizationId: string,
+    comment: string,
+  ) {
+    return repository.requestReview(
+      submissionId,
+      supervisorId,
+      organizationId,
+      comment,
+    );
+  }
+
+  async approveReview(reviewId: string, organizationId: string) {
+    return repository.approveReview(reviewId, organizationId);
+  }
+
   // =========================================================
   // CREAR SUBMISSION
   // =========================================================
@@ -22,6 +52,7 @@ export class SubmissionService {
   async create(data: {
     surveyId: string;
     assignmentId?: string;
+    formNumber?: string;
     interviewerId?: string;
     organizationId: string;
     latitude?: number;
@@ -91,7 +122,42 @@ export class SubmissionService {
     }
 
     // 6. Creamos la submission
-    return repository.create(data);
+    return repository.create({
+      ...data,
+      formNumber: data.formNumber,
+    });
+  }
+
+  async syncOffline(
+    data: {
+      id: string;
+      surveyId: string;
+      assignmentId: string;
+      formNumber: string;
+      startedAt: string;
+      completedAt: string;
+      latitude?: number | null;
+      longitude?: number | null;
+      answers: {
+        questionId: string;
+        value?: string;
+        options?: string[];
+        matrix?: { rowId: string; value?: string }[];
+        composite?: { fieldId: string; value?: string }[];
+      }[];
+    },
+    interviewerId: string,
+    organizationId: string,
+    ipAddress?: string,
+    deviceInfo?: string | string[],
+  ) {
+    return repository.syncOffline({
+      ...data,
+      interviewerId,
+      organizationId,
+      ipAddress,
+      deviceInfo: Array.isArray(deviceInfo) ? deviceInfo.join(", ") : deviceInfo,
+    });
   }
 
   // =========================================================
@@ -114,17 +180,28 @@ export class SubmissionService {
       }[];
     }[],
     organizationId: string,
+    interviewerId?: string,
   ) {
-    return repository.saveAnswers(submissionId, answers, organizationId);
+    return repository.saveAnswers(
+      submissionId,
+      answers,
+      organizationId,
+      interviewerId,
+    );
   }
   // =========================================================
   // COMPLETAR SUBMISSION
   // =========================================================
 
-  async complete(submissionId: string, organizationId: string) {
+  async complete(
+    submissionId: string,
+    organizationId: string,
+    interviewerId?: string,
+  ) {
     const submission = await repository.findSubmissionWithAnswers(
       submissionId,
       organizationId,
+      interviewerId,
     );
     console.log(
       "🔎 SUBMISSION ANSWERS:",
@@ -139,6 +216,7 @@ export class SubmissionService {
     // no volvemos a incrementar
     // la asignación
     if (submission.status === "COMPLETED") {
+      await repository.markLatestReviewUpdated(submissionId);
       return submission;
     }
 
@@ -146,36 +224,66 @@ export class SubmissionService {
     const answeredQuestions = submission.answers.map(
       (answer) => answer.questionId,
     );
+    const conditionalAnswers = buildConditionalAnswers(submission.answers);
+    const questions = submission.survey.sections.flatMap(
+      (section) => section.questions,
+    );
 
-    for (const section of submission.survey.sections) {
-      for (const question of section.questions) {
-        const answer = submission.answers.find(
-          (item) => item.questionId === question.id,
-        );
+    for (const question of questions) {
+      if (!isQuestionVisible(question, conditionalAnswers, questions)) {
+        continue;
+      }
 
-        // Validación de la pregunta principal
-        if (question.required && !answer) {
-          throw new Error(`Falta responder la pregunta: "${question.title}"`);
+      const answer = submission.answers.find(
+        (item) => item.questionId === question.id,
+      );
+
+      // Validación de la pregunta principal
+      if (question.required && !answer) {
+        throw new Error(`Falta responder la pregunta: "${question.title}"`);
+      }
+
+      // Validación de campos internos de COMPOSITE
+      if (question.type === "COMPOSITE" && question.compositeFields.length) {
+        if (question.isRepeatable) {
+          const hasAnyValue = (answer?.compositeAnswers ?? []).some(
+            (compositeAnswer) => {
+              if (!compositeAnswer.value) return false;
+              try {
+                const rows: unknown = JSON.parse(compositeAnswer.value);
+                return (
+                  Array.isArray(rows) &&
+                  rows.some((value) => String(value ?? "").trim() !== "")
+                );
+              } catch {
+                return compositeAnswer.value.trim() !== "";
+              }
+            },
+          );
+
+          if (question.required && !hasAnyValue) {
+            throw new Error(
+              `Agregue al menos un integrante en la pregunta "${question.title}".`,
+            );
+          }
+          continue;
         }
 
-        // Validación de campos internos de COMPOSITE
-        if (question.type === "COMPOSITE" && question.compositeFields.length) {
-          for (const field of question.compositeFields) {
-            if (!field.required) {
-              continue;
-            }
+        for (const field of question.compositeFields) {
+          if (!field.required) {
+            continue;
+          }
 
-            const compositeAnswer = answer?.compositeAnswers.find(
-              (item) => item.fieldId === field.id,
+          const compositeAnswer = answer?.compositeAnswers.find(
+            (item) => item.fieldId === field.id,
+          );
+
+          const value = compositeAnswer?.value?.trim();
+
+          if (!value) {
+            throw new Error(
+              `Falta completar el campo "${field.label}" de la pregunta "${question.title}"`,
             );
-
-            const value = compositeAnswer?.value?.trim();
-
-            if (!value) {
-              throw new Error(
-                `Falta completar el campo "${field.label}" de la pregunta "${question.title}"`,
-              );
-            }
           }
         }
       }
@@ -188,6 +296,7 @@ export class SubmissionService {
     const completedSubmission = await repository.complete(
       submissionId,
       organizationId,
+      interviewerId,
     );
 
     // =======================================================

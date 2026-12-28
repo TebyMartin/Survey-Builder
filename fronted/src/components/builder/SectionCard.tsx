@@ -17,7 +17,7 @@ import AddIcon from "@mui/icons-material/Add";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 import type { Section } from "../../types/builder";
 import { useCreateQuestion } from "../../hooks/useCreateQuestion";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useUpdateSection } from "../../hooks/useUpdateSection";
 import { useDeleteSection } from "../../hooks/useDeleteSection";
 import { useDebounce } from "../../hooks/useDebounce";
@@ -27,7 +27,7 @@ import QuestionTypeDialog from "./QuestionTypeDialog";
 import SortableQuestion from "./SortableQuestion";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import { useDuplicateSection } from "../../hooks/useDuplicateSection";
-import { DndContext, closestCenter } from "@dnd-kit/core";
+import { DndContext, closestCenter, type DragEndEvent } from "@dnd-kit/core";
 import {
   SortableContext,
   verticalListSortingStrategy,
@@ -35,15 +35,16 @@ import {
 } from "@dnd-kit/sortable";
 
 import { useReorderQuestions } from "../../hooks/useReorderQuestions";
+import type { SvgIconProps } from "@mui/material";
+import { useSnackbar } from "notistack";
 
 interface Props {
   section: Section;
-  dragHandle?: any;
+  dragHandle?: SvgIconProps;
 }
 
 export default function SectionCard({ section, dragHandle }: Props) {
   const [open, setOpen] = useState(false);
-  const [questions, setQuestions] = useState(section.questions);
   const [title, setTitle] = useState(section.title);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [description, setDescription] = useState(section.description ?? "");
@@ -52,17 +53,55 @@ export default function SectionCard({ section, dragHandle }: Props) {
 
   const debouncedDescription = useDebounce(description, 500);
 
-  const updateSectionMutation = useUpdateSection();
+  const { mutate: updateSection } = useUpdateSection();
 
   const deleteSectionMutation = useDeleteSection();
   const duplicateSectionMutation = useDuplicateSection();
 
   const mutation = useCreateQuestion();
   const reorderMutation = useReorderQuestions();
-
-  useEffect(() => {
-    setQuestions(section.questions);
-  }, [section.questions]);
+  const { enqueueSnackbar } = useSnackbar();
+  const questionChoices = useMemo(
+    () =>
+      section.questions.map(
+        ({ id, title, type, options, compositeFields, showWhenQuestionId }) => ({
+          id,
+          title,
+          type,
+          options,
+          compositeFields,
+          showWhenQuestionId,
+        }),
+      ),
+    [section.questions],
+  );
+  const questionChoicesKey = useMemo(
+    () =>
+      JSON.stringify(
+        questionChoices.map((question) => ({
+          id: question.id,
+          title: question.title,
+          type: question.type,
+          showWhenQuestionId: question.showWhenQuestionId,
+          options: question.options?.map((option) => [
+            option.id,
+            option.label,
+            option.value,
+          ]),
+          compositeFields: question.compositeFields?.map((field) => ({
+            id: field.id,
+            label: field.label,
+            type: field.type,
+            options: field.options?.map((option) => [
+              option.id,
+              option.label,
+              option.value,
+            ]),
+          })),
+        })),
+      ),
+    [questionChoices],
+  );
 
   useEffect(() => {
     if (
@@ -72,34 +111,46 @@ export default function SectionCard({ section, dragHandle }: Props) {
       return;
     }
 
-    updateSectionMutation.mutate({
+    updateSection({
       id: section.id,
       data: {
         title: debouncedTitle,
         description: debouncedDescription,
       },
     });
-  }, [debouncedTitle, debouncedDescription]);
+  }, [
+    debouncedTitle,
+    debouncedDescription,
+    section.id,
+    section.title,
+    section.description,
+    updateSection,
+  ]);
 
-  function handleDragEnd(event: any) {
+  function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event;
 
     if (!over) return;
 
     if (active.id === over.id) return;
 
-    const oldIndex = questions.findIndex((q) => q.id === active.id);
-    const newIndex = questions.findIndex((q) => q.id === over.id);
+    const oldIndex = section.questions.findIndex((q) => q.id === active.id);
+    const newIndex = section.questions.findIndex((q) => q.id === over.id);
 
-    const reordered = arrayMove(questions, oldIndex, newIndex);
-
-    setQuestions(reordered);
+    if (oldIndex < 0 || newIndex < 0) return;
+    const reordered = arrayMove(section.questions, oldIndex, newIndex);
 
     reorderMutation.mutate(
       reordered.map((question, index) => ({
         id: question.id,
         order: index,
       })),
+      {
+        onError: () =>
+          enqueueSnackbar("No se pudo guardar el nuevo orden de las preguntas.", {
+            variant: "error",
+          }),
+      },
     );
   }
 
@@ -168,7 +219,7 @@ export default function SectionCard({ section, dragHandle }: Props) {
         </Stack>
         <Divider sx={{ my: 3 }} />
 
-        {questions.length === 0 && (
+        {section.questions.length === 0 && (
           <Typography color="text.secondary">
             Esta sección todavía no tiene preguntas.
           </Typography>
@@ -179,14 +230,15 @@ export default function SectionCard({ section, dragHandle }: Props) {
           onDragEnd={handleDragEnd}
         >
           <SortableContext
-            items={questions.map((q) => q.id)}
+            items={section.questions.map((q) => q.id)}
             strategy={verticalListSortingStrategy}
           >
-            {questions.map((question) => (
+            {section.questions.map((question) => (
               <SortableQuestion
                 key={question.id}
                 question={question}
-                questions={questions}
+                questions={questionChoices}
+                questionChoicesKey={questionChoicesKey}
               />
             ))}
           </SortableContext>

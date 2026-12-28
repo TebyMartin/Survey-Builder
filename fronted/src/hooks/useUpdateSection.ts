@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { updateSection } from "../service/section.service";
+import { updateBuilderSection } from "../utils/updateBuilderCache";
 
 export function useUpdateSection() {
   const queryClient = useQueryClient();
@@ -7,10 +8,8 @@ export function useUpdateSection() {
   return useMutation({
     mutationFn: updateSection,
 
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["builder"],
-      });
+    onSuccess: (_, variables) => {
+      updateBuilderSection(queryClient, variables.id, variables.data);
     },
   });
 }

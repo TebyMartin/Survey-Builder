@@ -10,11 +10,13 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
+import { useEffect, useState } from "react";
 
 import DeleteIcon from "@mui/icons-material/Delete";
 import AddIcon from "@mui/icons-material/Add";
 
 import type { CompositeField, QuestionType } from "../../types/surveys";
+import { useDebounce } from "../../hooks/useDebounce";
 
 interface Props {
   fields: CompositeField[];
@@ -41,6 +43,15 @@ const fieldTypes: { label: string; value: QuestionType }[] = [
 const optionTypes = ["RADIO", "CHECKBOX", "SELECT", "MULTISELECT"];
 
 export default function CompositeFieldEditor({ fields, onChange }: Props) {
+  const [editedFields, setEditedFields] = useState(fields);
+  const debouncedFields = useDebounce(editedFields, 500);
+
+  useEffect(() => {
+    if (JSON.stringify(debouncedFields) === JSON.stringify(fields)) return;
+
+    onChange(debouncedFields);
+  }, [debouncedFields, fields, onChange]);
+
   // =========================
   // CAMPOS
   // =========================
@@ -52,18 +63,18 @@ export default function CompositeFieldEditor({ fields, onChange }: Props) {
       label: "Nuevo campo",
       type: "SHORT_TEXT",
       required: true,
-      order: fields.length,
+      order: editedFields.length,
     };
 
-    onChange([...fields, newField]);
+    setEditedFields([...editedFields, newField]);
   };
 
   const updateField = (
     fieldIndex: number,
     changes: Partial<CompositeField>,
   ) => {
-    onChange(
-      fields.map((field, index) =>
+    setEditedFields(
+      editedFields.map((field, index) =>
         index === fieldIndex
           ? {
               ...field,
@@ -75,14 +86,14 @@ export default function CompositeFieldEditor({ fields, onChange }: Props) {
   };
 
   const removeField = (fieldIndex: number) => {
-    const updatedFields = fields
+    const updatedFields = editedFields
       .filter((_, index) => index !== fieldIndex)
       .map((field, index) => ({
         ...field,
         order: index,
       }));
 
-    onChange(updatedFields);
+    setEditedFields(updatedFields);
   };
 
   // =========================
@@ -156,7 +167,7 @@ export default function CompositeFieldEditor({ fields, onChange }: Props) {
             Campos de la pregunta compleja
           </Typography>
 
-          {fields.map((field, fieldIndex) => {
+          {editedFields.map((field, fieldIndex) => {
             const needsOptions = optionTypes.includes(field.type);
 
             return (

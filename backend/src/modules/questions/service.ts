@@ -12,6 +12,7 @@ export class QuestionService {
     helpText?: string;
     required?: boolean;
     description?: string;
+    isRepeatable?: boolean;
   }) {
     return repository.create(data);
   }
@@ -24,6 +25,9 @@ export class QuestionService {
       helpText?: string;
       required?: boolean;
       description?: string;
+      isRepeatable?: boolean;
+      showWhenQuestionId?: string | null;
+      showWhenValue?: string | null;
 
       compositeFields?: {
         id?: string;
@@ -65,12 +69,6 @@ export class QuestionService {
     return repository.reorder(questions);
   }
   async duplicate(id: string) {
-    const question = await repository.findById(id);
-
-    if (!question) {
-      throw new Error("Pregunta no encontrada");
-    }
-
-    return repository.duplicate(question);
+    return repository.duplicate(id);
   }
 }

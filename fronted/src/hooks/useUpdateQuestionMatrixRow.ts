@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { updateMatrixRow } from "../service/questionMatrixRow.service";
+import { updateBuilderMatrixRow } from "../utils/updateBuilderCache";
 
 export function useUpdateQuestionMatrixRow() {
   const queryClient = useQueryClient();
@@ -19,9 +20,10 @@ export function useUpdateQuestionMatrixRow() {
         order,
       }),
 
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["builder"],
+    onSuccess: (_, variables) => {
+      updateBuilderMatrixRow(queryClient, variables.id, {
+        label: variables.label,
+        order: variables.order,
       });
     },
   });
