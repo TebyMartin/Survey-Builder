@@ -71,7 +71,10 @@ export default function Header({ onMenuClick }: HeaderProps) {
         ml: {
           md: "260px",
         },
-        zIndex: (theme) => theme.zIndex.drawer + 1,
+        zIndex: (theme) => ({
+          xs: theme.zIndex.appBar,
+          md: theme.zIndex.drawer + 1,
+        }),
       }}
     >
       <Toolbar

@@ -7,6 +7,7 @@ import {
   Stack,
   Chip,
   TextField,
+  Alert,
 } from "@mui/material";
 
 import DescriptionIcon from "@mui/icons-material/Description";
@@ -24,13 +25,20 @@ import { useNavigate } from "react-router-dom";
 import { useSurveys } from "../../hooks/useSurvey";
 
 import InputAdornment from "@mui/material/InputAdornment";
+import { isAxiosError } from "axios";
 
 export default function Reports() {
   const navigate = useNavigate();
 
   const [search, setSearch] = useState("");
 
-  const { data: surveys = [], isLoading } = useSurveys();
+  const {
+    data: surveys = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useSurveys();
 
   if (isLoading) {
     return (
@@ -44,6 +52,28 @@ export default function Reports() {
         }}
       >
         <Typography>Cargando...</Typography>
+      </Box>
+    );
+  }
+
+  if (isError) {
+    const message = isAxiosError<{ message?: string }>(error)
+      ? error.response?.data?.message
+      : undefined;
+
+    return (
+      <Box sx={{ p: { xs: 2, sm: 3, md: 4 } }}>
+        <Alert
+          severity="error"
+          action={
+            <Button color="inherit" onClick={() => void refetch()}>
+              Reintentar
+            </Button>
+          }
+        >
+          No se pudieron cargar las encuestas para Reportes.
+          {message ? ` ${message}` : ""}
+        </Alert>
       </Box>
     );
   }
@@ -356,14 +386,45 @@ export default function Reports() {
                     {/* Información */}
 
                     <Stack direction="row" spacing={1} flexWrap="wrap">
-                      <Chip color="success" size="small" label="Publicada" />
+                      <Chip
+                        color={
+                          survey.status === "PUBLISHED" ? "success" : "default"
+                        }
+                        size="small"
+                        label={
+                          survey.status === "PUBLISHED"
+                            ? "Publicada"
+                            : survey.status === "DRAFT"
+                              ? "Borrador"
+                              : survey.status === "CLOSED"
+                                ? "Cerrada"
+                                : survey.status === "ARCHIVED"
+                                  ? "Archivada"
+                                  : survey.status
+                        }
+                      />
 
-                      <Chip size="small" icon={<BarChartIcon />} label="0" />
+                      <Chip
+                        size="small"
+                        icon={<BarChartIcon />}
+                        label={String(survey.responses ?? 0)}
+                      />
 
                       <Chip
                         size="small"
                         icon={<CalendarMonthIcon />}
-                        label="Jul 2026"
+                        label={
+                          survey.updatedAt
+                            ? `Actualizada ${new Date(survey.updatedAt).toLocaleDateString(
+                                "es-AR",
+                                {
+                                  day: "numeric",
+                                  month: "short",
+                                  year: "numeric",
+                                },
+                              )}`
+                            : "Fecha no disponible"
+                        }
                       />
                     </Stack>
                   </Stack>

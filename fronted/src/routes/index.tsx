@@ -1,32 +1,35 @@
+import { lazy } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
-
-import Login from "../pages/Login";
-import Register from "../pages/Register";
-import Dashboard from "../pages/Dashboard";
-
-import Reports from "../pages/Reports";
-import Settings from "../pages/Settings";
-import Assignments from "../pages/Assignment/Assignments";
-import NotFound from "../pages/NotFound";
-import PublicSurvey from "../pages/PublicSurvey";
-
 import ProtectedRoute from "./ProtectedRoute";
 import DashboardLayout from "../layouts/DashboardLatout";
 import SupervisorLayout from "../layouts/SupervisorLayout";
-import Surveys from "../pages/Surveys";
-import SurveyCreate from "../pages/SurveyCreate";
-import SurveyBuilder from "../pages/SurveyBuilder";
-import SurveyPreview from "../pages/SuvreyPreview";
-import SurveyShare from "../pages/SurveyShare";
-import ReportDashboard from "../pages/Reports/Dashboard";
-import Users from "../pages/Users/Users";
-
 import InterviewerLayout from "../layouts/InterviewerLayout";
-
-import AssignmentDetail from "../components/assignments/AssignmentDetail";
 import RoleRoute from "./RoleRute";
-import MyAssignments from "../pages/Inverviewer/MyAssignments";
-import SubmissionReviews from "../pages/SubmissionReviews";
+
+const Login = lazy(() => import("../pages/Login"));
+const Register = lazy(() => import("../pages/Register"));
+const Dashboard = lazy(() => import("../pages/Dashboard"));
+const Reports = lazy(() => import("../pages/Reports"));
+const Settings = lazy(() => import("../pages/Settings"));
+const Assignments = lazy(() => import("../pages/Assignment/Assignments"));
+const NotFound = lazy(() => import("../pages/NotFound"));
+const PublicSurvey = lazy(() => import("../pages/PublicSurvey"));
+const Surveys = lazy(() => import("../pages/Surveys"));
+const SurveyCreate = lazy(() => import("../pages/SurveyCreate"));
+const SurveyBuilder = lazy(() => import("../pages/SurveyBuilder"));
+const SurveyPreview = lazy(() => import("../pages/SuvreyPreview"));
+const SurveyShare = lazy(() => import("../pages/SurveyShare"));
+const ReportDashboard = lazy(() => import("../pages/Reports/Dashboard"));
+const Users = lazy(() => import("../pages/Users/Users"));
+const AssignmentDetail = lazy(
+  () => import("../components/assignments/AssignmentDetail"),
+);
+const MyAssignments = lazy(
+  () => import("../pages/Inverviewer/MyAssignments"),
+);
+const SubmissionReviews = lazy(
+  () => import("../pages/SubmissionReviews"),
+);
 
 export default function AppRoutes() {
   return (
@@ -132,6 +135,15 @@ export default function AppRoutes() {
           element={
             <RoleRoute roles={["ADMIN", "EDITOR"]}>
               <Assignments />
+            </RoleRoute>
+          }
+        />
+
+        <Route
+          path="interviews"
+          element={
+            <RoleRoute roles={["ADMIN"]}>
+              <SubmissionReviews readOnly />
             </RoleRoute>
           }
         />

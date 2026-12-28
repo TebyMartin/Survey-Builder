@@ -4,17 +4,20 @@ import type { SubmissionAnswerInput } from "../types/submission";
 export async function createSubmission({
   surveyId,
   assignmentId,
+  formNumber,
   latitude,
   longitude,
 }: {
   surveyId: string;
   assignmentId: string;
+  formNumber: string;
   latitude?: number;
   longitude?: number;
 }) {
   const response = await api.post("/submissions", {
     surveyId,
     assignmentId,
+    formNumber,
     latitude,
     longitude,
   });

@@ -7,9 +7,11 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
+import { useCallback, useEffect, useRef } from "react";
 
 import QuestionRenderer from "../interviewer/QuestionRenderer";
 import type { Survey } from "../../types/surveys";
+import { shouldShowConditionalQuestion } from "../../utils/conditionalQuestions";
 
 interface Props {
   survey: Survey;
@@ -26,33 +28,16 @@ export default function SurveyRenderer({
   onFinish,
   loading,
 }: Props) {
-  const shouldShowQuestion = (question: Survey["sections"][number]["questions"][number]) => {
-    if (!question.showWhenQuestionId) {
-      return true;
-    }
-
-    const controllingAnswer = answers[question.showWhenQuestionId];
-
-    if (
-      controllingAnswer === undefined ||
-      controllingAnswer === null ||
-      controllingAnswer === ""
-    ) {
-      return false;
-    }
-
-    // RADIO / SELECT
-    if (typeof controllingAnswer === "string") {
-      return controllingAnswer === question.showWhenValue;
-    }
-
-    // CHECKBOX / MULTISELECT
-    if (Array.isArray(controllingAnswer)) {
-      return controllingAnswer.includes(question.showWhenValue);
-    }
-
-    return false;
-  };
+  const questions = survey.sections.flatMap((section) => section.questions);
+  const onAnswerRef = useRef(onAnswer);
+  useEffect(() => {
+    onAnswerRef.current = onAnswer;
+  }, [onAnswer]);
+  const handleAnswer = useCallback(
+    (questionId: string, value: unknown) =>
+      onAnswerRef.current(questionId, value),
+    [],
+  );
 
   return (
     <Box
@@ -126,14 +111,42 @@ export default function SurveyRenderer({
                   {/* PREGUNTAS */}
                   <Stack spacing={4}>
                     {section.questions
-                      ?.filter(shouldShowQuestion)
+                      ?.filter((question) =>
+                        shouldShowConditionalQuestion(
+                          question,
+                          answers,
+                          questions,
+                        ),
+                      )
                       .map((question) => (
-                        <QuestionRenderer
-                          key={question.id}
-                          question={question}
-                          value={answers[question.id]}
-                          onChange={onAnswer}
-                        />
+                        <Box key={question.id}>
+                          <Typography fontWeight="medium" mb={0.5}>
+                            {question.title}
+                            {question.required && (
+                              <Typography component="span" color="error">
+                                {" *"}
+                              </Typography>
+                            )}
+                          </Typography>
+                          {question.description && (
+                            <Typography
+                              variant="body2"
+                              color="text.secondary"
+                              sx={{
+                                whiteSpace: "pre-line",
+                                mb: 1.5,
+                              }}
+                            >
+                              {question.description}
+                            </Typography>
+                          )}
+                          <QuestionRenderer
+                            question={question}
+                            value={answers[question.id]}
+                            onChange={handleAnswer}
+                            showTitle={false}
+                          />
+                        </Box>
                       ))}
                   </Stack>
 

@@ -119,6 +119,8 @@ export interface Survey {
   version?: number;
 
   publishedAt?: string;
+  updatedAt?: string;
+  responses?: number;
 
   sections: SurveySection[];
 }

@@ -93,18 +93,13 @@ export default function Login() {
           <Grid size={{ xs: 12, md: 6 }}>
             <Stack spacing={3}>
               <Typography variant="h2" fontWeight={700}>
-                Survey Builder
-              </Typography>
-
-              <Typography variant="h6" color="text.secondary">
-                Crea, publica y analiza encuestas profesionales desde un único
-                lugar.
+                Encuesta para el Monitoreo de Condiciones de Vida (EMCV)
               </Typography>
 
               <Typography color="text.secondary">
-                Plataforma para empresas, universidades, organismos públicos y
-                equipos que necesitan crear formularios modernos y analizar
-                resultados en tiempo real.
+                Operativo permantente de producción de información estadística
+                para el Sistema Estadístico Provincial, sibre condiciones de
+                vida de la población de la provincia de La Rioja.
               </Typography>
             </Stack>
           </Grid>

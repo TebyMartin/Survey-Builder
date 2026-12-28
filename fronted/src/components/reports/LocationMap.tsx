@@ -1,8 +1,9 @@
-import { MapContainer, Marker, Popup, TileLayer } from "react-leaflet";
+import { MapContainer, Marker, Popup, TileLayer, Tooltip } from "react-leaflet";
 
 import L from "leaflet";
 
 import type { ReportLocation } from "../../types/report";
+import { formatInterviewNumber } from "../../utils/formatInterviewNumber";
 
 import "leaflet/dist/leaflet.css";
 
@@ -52,11 +53,16 @@ export default function LocationMap({ locations }: LocationMapProps) {
           position={[location.latitude, location.longitude]}
           icon={markerIcon}
         >
+          <Tooltip permanent direction="top" offset={[0, -38]}>
+            N.º {formatInterviewNumber(location.formNumber)}
+          </Tooltip>
           <Popup>
-            <strong>Entrevista N.º {location.formNumber}</strong>
-
+            <strong>
+              Entrevista N.º {formatInterviewNumber(location.formNumber)}
+            </strong>
             <br />
-
+            Encuesta: {location.surveyTitle}
+            <br />
             {location.interviewer ? (
               <>
                 Entrevistador: {location.interviewer.firstName}{" "}
@@ -65,14 +71,23 @@ export default function LocationMap({ locations }: LocationMapProps) {
             ) : (
               "Entrevistador no identificado"
             )}
-
             <br />
-
-            {location.completedAt
-              ? `Finalizada: ${new Date(location.completedAt).toLocaleString(
-                  "es-AR",
-                )}`
-              : "En progreso"}
+            Estado:{" "}
+            {location.status === "COMPLETED"
+              ? "Completada"
+              : location.status === "ABANDONED"
+              ? "Abandonada"
+              : "En curso"}
+            <br />
+            {location.completedAt || location.startedAt
+              ? `Fecha: ${new Date(
+                  location.completedAt ?? location.startedAt!,
+                ).toLocaleString("es-AR")}`
+              : "Fecha no disponible"}
+            <br />
+            Latitud: {location.latitude}
+            <br />
+            Longitud: {location.longitude}
           </Popup>
         </Marker>
       ))}

@@ -14,6 +14,7 @@ interface Props {
   confirmText?: string;
   cancelText?: string;
   confirmColor?: "primary" | "error" | "warning" | "success";
+  disabled?: boolean;
 
   onConfirm: () => void;
   onClose: () => void;
@@ -26,6 +27,7 @@ export default function ConfirmDialog({
   confirmText = "Aceptar",
   cancelText = "Cancelar",
   confirmColor = "primary",
+  disabled = false,
   onConfirm,
   onClose,
 }: Props) {
@@ -38,9 +40,16 @@ export default function ConfirmDialog({
       </DialogContent>
 
       <DialogActions sx={{ px: 3, pb: 2 }}>
-        <Button onClick={onClose}>{cancelText}</Button>
+        <Button onClick={onClose} disabled={disabled}>
+          {cancelText}
+        </Button>
 
-        <Button variant="contained" color={confirmColor} onClick={onConfirm}>
+        <Button
+          variant="contained"
+          color={confirmColor}
+          onClick={onConfirm}
+          disabled={disabled}
+        >
           {confirmText}
         </Button>
       </DialogActions>

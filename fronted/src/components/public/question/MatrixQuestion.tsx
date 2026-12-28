@@ -22,6 +22,11 @@ export default function MatrixQuestion({
   return (
     <Stack spacing={2}>
       <Typography fontWeight="bold">{question.title}</Typography>
+      {question.description && (
+        <Typography variant="body2" color="text.secondary">
+          {question.description}
+        </Typography>
+      )}
 
       {question.matrixRows?.map((row) => (
         <Stack key={row.id} direction="row" spacing={2} alignItems="center">

@@ -21,8 +21,8 @@ import {
 
 import PublicQuestion from "../../components/public/PublicQuestion";
 import { validateQuestion } from "../../utils/validateQuestion";
-import type { SurveyQuestion } from "../../types/surveys";
 import type { SubmissionAnswerInput } from "../../types/submission";
+import { shouldShowConditionalQuestion } from "../../utils/conditionalQuestions";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -59,47 +59,6 @@ export default function PublicSurvey() {
       return copy;
     });
   }
-
-  // =========================================================
-  // LÓGICA DE PREGUNTAS CONDICIONALES
-  // =========================================================
-
-  const shouldShowQuestion = (question: SurveyQuestion) => {
-    // Si no tiene condición, siempre se muestra
-    if (!question.showWhenQuestionId) {
-      return true;
-    }
-
-    // Buscamos la respuesta de la pregunta que controla
-    const controllingAnswer = answers[question.showWhenQuestionId];
-
-    // Si todavía no respondió la pregunta controladora
-    if (
-      controllingAnswer === undefined ||
-      controllingAnswer === null ||
-      controllingAnswer === ""
-    ) {
-      return false;
-    }
-
-    // =====================================================
-    // RADIO / SELECT
-    // =====================================================
-
-    if (typeof controllingAnswer === "string") {
-      return controllingAnswer === question.showWhenValue;
-    }
-
-    // =====================================================
-    // CHECKBOX / MULTISELECT
-    // =====================================================
-
-    if (Array.isArray(controllingAnswer)) {
-      return controllingAnswer.includes(question.showWhenValue);
-    }
-
-    return false;
-  };
 
   // =========================================================
   // LOADING
@@ -146,7 +105,13 @@ export default function PublicSurvey() {
 
       survey.sections.forEach((section) => {
         section.questions
-          ?.filter(shouldShowQuestion)
+          ?.filter((question) =>
+            shouldShowConditionalQuestion(
+              question,
+              answers,
+              survey.sections.flatMap((item) => item.questions ?? []),
+            ),
+          )
           .forEach((question) => {
             console.log("🔎 VALIDANDO:", {
               pregunta: question.title,
@@ -191,114 +156,102 @@ export default function PublicSurvey() {
       // PREPARAR RESPUESTAS
       // =====================================================
 
-      const formattedAnswers: SubmissionAnswerInput[] = Object.entries(answers).map(
-        ([questionId, value]) => {
-          // =====================================================
-          // MATRIX / COMPOSITE
-          // =====================================================
+      const formattedAnswers: SubmissionAnswerInput[] = Object.entries(
+        answers,
+      ).map(([questionId, value]) => {
+        // =====================================================
+        // MATRIX / COMPOSITE
+        // =====================================================
 
-          if (
-            isRecord(value) &&
-            !Array.isArray(value.options)
-          ) {
-            const question = survey.sections
-              .flatMap((section) => section.questions)
-              .find((item) => item.id === questionId);
+        if (isRecord(value) && !Array.isArray(value.options)) {
+          const question = survey.sections
+            .flatMap((section) => section.questions)
+            .find((item) => item.id === questionId);
 
-            // ===================================================
-            // COMPOSITE
-            // ===================================================
+          // ===================================================
+          // COMPOSITE
+          // ===================================================
 
-            if (question?.type === "COMPOSITE") {
-              return {
-                questionId,
-                composite: Object.entries(value).map(
-                  ([fieldId, fieldValue]) => {
-                    // Checkbox dentro de Composite
-                    if (
-                      isRecord(fieldValue) &&
-                      Array.isArray(fieldValue.options)
-                    ) {
-                      return {
-                        fieldId,
-                        value: JSON.stringify(fieldValue),
-                      };
-                    }
-
-                    // Multiselect dentro de Composite
-                    if (Array.isArray(fieldValue)) {
-                      return {
-                        fieldId,
-                        value: JSON.stringify(fieldValue),
-                      };
-                    }
-
-                    // Campos simples
-                    return {
-                      fieldId,
-                      value: String(fieldValue ?? ""),
-                    };
-                  },
-                ),
-              };
-            }
-
-            // ===================================================
-            // MATRIX
-            // ===================================================
-
+          if (question?.type === "COMPOSITE") {
             return {
               questionId,
-              matrix: Object.entries(value).map(([rowId, rowValue]) => ({
-                rowId,
-                value: String(rowValue ?? ""),
-              })),
-            };
-          }
-          // =====================================================
-          // CHECKBOX CON "OTRO"
-          // =====================================================
+              composite: Object.entries(value).map(([fieldId, fieldValue]) => {
+                // Checkbox dentro de Composite
+                if (isRecord(fieldValue) && Array.isArray(fieldValue.options)) {
+                  return {
+                    fieldId,
+                    value: JSON.stringify(fieldValue),
+                  };
+                }
 
-          if (
-            isRecord(value) &&
-            Array.isArray(value.options)
-          ) {
-            return {
-              questionId,
-              options: value.options.filter(
-                (option): option is string =>
-                  typeof option === "string",
-              ),
-              value:
-                typeof value.otherText === "string"
-                  ? value.otherText.trim() || undefined
-                  : undefined,
+                // Multiselect dentro de Composite
+                if (Array.isArray(fieldValue)) {
+                  return {
+                    fieldId,
+                    value: JSON.stringify(fieldValue),
+                  };
+                }
+
+                // Campos simples
+                return {
+                  fieldId,
+                  value: String(fieldValue ?? ""),
+                };
+              }),
             };
           }
 
-          // =====================================================
-          // CHECKBOX / MULTISELECT NORMAL
-          // =====================================================
-
-          if (Array.isArray(value)) {
-            return {
-              questionId,
-              options: value.filter(
-                (option): option is string => typeof option === "string",
-              ),
-            };
-          }
-
-          // =====================================================
-          // RESPUESTAS NORMALES
-          // =====================================================
+          // ===================================================
+          // MATRIX
+          // ===================================================
 
           return {
             questionId,
-            value: value != null ? String(value) : undefined,
+            matrix: Object.entries(value).map(([rowId, rowValue]) => ({
+              rowId,
+              value: String(rowValue ?? ""),
+            })),
           };
-        },
-      );
+        }
+        // =====================================================
+        // CHECKBOX CON "OTRO"
+        // =====================================================
+
+        if (isRecord(value) && Array.isArray(value.options)) {
+          return {
+            questionId,
+            options: value.options.filter(
+              (option): option is string => typeof option === "string",
+            ),
+            value:
+              typeof value.otherText === "string"
+                ? value.otherText.trim() || undefined
+                : undefined,
+          };
+        }
+
+        // =====================================================
+        // CHECKBOX / MULTISELECT NORMAL
+        // =====================================================
+
+        if (Array.isArray(value)) {
+          return {
+            questionId,
+            options: value.filter(
+              (option): option is string => typeof option === "string",
+            ),
+          };
+        }
+
+        // =====================================================
+        // RESPUESTAS NORMALES
+        // =====================================================
+
+        return {
+          questionId,
+          value: value != null ? String(value) : undefined,
+        };
+      });
 
       // =====================================================
       // GUARDAR RESPUESTAS
@@ -476,7 +429,13 @@ export default function PublicSurvey() {
             ================================================= */}
 
             {section.questions
-              ?.filter(shouldShowQuestion)
+              ?.filter((question) =>
+                shouldShowConditionalQuestion(
+                  question,
+                  answers,
+                  survey.sections.flatMap((item) => item.questions ?? []),
+                ),
+              )
               .map((question) => (
                 <PublicQuestion
                   key={question.id}

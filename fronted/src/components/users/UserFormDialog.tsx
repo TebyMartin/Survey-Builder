@@ -30,17 +30,18 @@ export default function UserFormDialog({ open, onClose, user }: Props) {
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
-      <DialogTitle>
-        {user ? "Editar usuario" : "Nuevo usuario"}
-      </DialogTitle>
+      <DialogTitle>{user ? "Editar usuario" : "Nuevo usuario"}</DialogTitle>
 
       <DialogContent>
-        <UserForm
-          user={user}
-          loading={isPending}
-          onSubmit={handleSubmit}
-          onCancel={onClose}
-        />
+        {open && (
+          <UserForm
+            key={user?.id ?? "new-user"}
+            user={user}
+            loading={isPending}
+            onSubmit={handleSubmit}
+            onCancel={onClose}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );

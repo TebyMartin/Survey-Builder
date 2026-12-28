@@ -18,9 +18,22 @@ export interface ReviewAnswer {
     id: string;
     title: string;
     type: string;
-    options: { id: string; label: string; isOther: boolean }[];
+    order: number;
+    isRepeatable?: boolean;
+    section: { id: string; title: string; order: number };
+    options: { id: string; label: string; isOther: boolean; value?: string }[];
     matrixRows: { id: string; label: string }[];
-    compositeFields: { id: string; label: string }[];
+    compositeFields: {
+      id: string;
+      label: string;
+      type: string;
+      options: {
+        id: string;
+        label: string;
+        value?: string;
+        isOther?: boolean;
+      }[];
+    }[];
   };
   options: {
     questionOptionId: string;
@@ -41,9 +54,12 @@ export interface ReviewAnswer {
 
 export interface SubmissionForReview {
   id: string;
-  formNumber: number;
+  formNumber: string;
   completedAt: string | null;
+  startedAt: string;
   status: string;
+  latitude: number | null;
+  longitude: number | null;
   survey: { id: string; title: string };
   interviewer: {
     id: string;

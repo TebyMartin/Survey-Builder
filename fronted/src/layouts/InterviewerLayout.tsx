@@ -13,9 +13,13 @@ import {
 import LogoutOutlinedIcon from "@mui/icons-material/LogoutOutlined";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMe } from "../hooks/useUsers";
+import { useAuth } from "../hooks/useAuth";
+import FieldworkStatus from "../components/interviewer/FieldworkStatus";
 
 export default function InterviewerLayout() {
-  const { data: user } = useMe();
+  const { data: remoteUser } = useMe();
+  const { user: localUser, logout } = useAuth();
+  const user = remoteUser ?? localUser;
 
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -33,7 +37,7 @@ export default function InterviewerLayout() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem("token");
+    logout();
     queryClient.clear();
     navigate("/login");
   };
@@ -48,33 +52,68 @@ export default function InterviewerLayout() {
           color: "white",
         }}
       >
-        <Toolbar>
-          <Typography
-            variant="h6"
+        <Toolbar
+          sx={{
+            minHeight: "72px !important",
+            px: { xs: 2, md: 3 },
+            gap: 2,
+          }}
+        >
+          {/* Logo */}
+          <Box
             sx={{
-              fontWeight: 700,
-              flexGrow: 1,
+              display: "flex",
+              alignItems: "center",
+              gap: 1.5,
+              flexShrink: 0,
             }}
           >
-            Survey Builder
-          </Typography>
+            <Box
+              component="img"
+              src="/logo.jpeg"
+              alt="Logo"
+              sx={{
+                height: 80,
+                width: 190,
+                objectFit: "contain",
+                bgcolor: "white",
+                borderRadius: 1,
+                p: 0.5,
+              }}
+            />
 
+            <Typography
+              variant="h6"
+              sx={{
+                color: "white",
+                fontWeight: 700,
+                whiteSpace: "nowrap",
+              }}
+            >
+              Monitoreo de Condiciones de Vida
+            </Typography>
+          </Box>
+
+          <Box sx={{ flexGrow: 1 }} />
+
+          {/* Saludo */}
           <Typography
             sx={{
-              mr: 2,
-              display: {
-                xs: "none",
-                sm: "block",
-              },
+              fontWeight: 500,
+              whiteSpace: "nowrap",
+              display: { xs: "none", sm: "block" },
             }}
           >
             Hola, {user?.firstName} 👋
           </Typography>
 
+          {/* Avatar */}
           <IconButton onClick={handleMenuOpen} color="inherit">
             <Avatar
               sx={{
                 bgcolor: "rgba(255,255,255,.25)",
+                width: 42,
+                height: 42,
               }}
             >
               {user?.firstName?.charAt(0).toUpperCase()}
@@ -117,6 +156,9 @@ export default function InterviewerLayout() {
           width: "100%",
         }}
       >
+        <Box sx={{ mb: 3 }}>
+          <FieldworkStatus />
+        </Box>
         <Outlet />
       </Box>
     </Box>

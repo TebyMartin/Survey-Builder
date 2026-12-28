@@ -20,6 +20,7 @@ import {
 } from "../../hooks/useUsers";
 
 import { toast } from "react-hot-toast";
+import { isAxiosError } from "axios";
 import ConfirmDialog from "./ConfirmDialog";
 import UserFormDialog from "./UserFormDialog";
 import type { User } from "../../service/users.service";
@@ -157,7 +158,7 @@ export default function UserRowActions({ user }: Props) {
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}
         title="Eliminar usuario"
-        message="¿Está seguro de eliminar este usuario? Se perderá toda la información asociada y esta acción no podrá deshacerse."
+        message="Si el usuario tiene asignaciones, encuestas creadas o revisiones, no se podrá eliminar para conservar el historial. En ese caso, desactívalo."
         confirmText="Eliminar"
         confirmColor="error"
         onConfirm={async () => {
@@ -168,8 +169,11 @@ export default function UserRowActions({ user }: Props) {
 
             setDeleteOpen(false);
             handleClose();
-          } catch {
-            toast.error("Ocurrió un error al eliminar el usuario");
+          } catch (error) {
+            const message = isAxiosError<{ message?: string }>(error)
+              ? error.response?.data?.message
+              : undefined;
+            toast.error(message ?? "Ocurrió un error al eliminar el usuario");
           }
         }}
       />

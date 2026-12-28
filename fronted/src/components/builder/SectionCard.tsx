@@ -17,7 +17,7 @@ import AddIcon from "@mui/icons-material/Add";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 import type { Section } from "../../types/builder";
 import { useCreateQuestion } from "../../hooks/useCreateQuestion";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useUpdateSection } from "../../hooks/useUpdateSection";
 import { useDeleteSection } from "../../hooks/useDeleteSection";
 import { useDebounce } from "../../hooks/useDebounce";
@@ -53,7 +53,7 @@ export default function SectionCard({ section, dragHandle }: Props) {
 
   const debouncedDescription = useDebounce(description, 500);
 
-  const updateSectionMutation = useUpdateSection();
+  const { mutate: updateSection } = useUpdateSection();
 
   const deleteSectionMutation = useDeleteSection();
   const duplicateSectionMutation = useDuplicateSection();
@@ -61,6 +61,47 @@ export default function SectionCard({ section, dragHandle }: Props) {
   const mutation = useCreateQuestion();
   const reorderMutation = useReorderQuestions();
   const { enqueueSnackbar } = useSnackbar();
+  const questionChoices = useMemo(
+    () =>
+      section.questions.map(
+        ({ id, title, type, options, compositeFields, showWhenQuestionId }) => ({
+          id,
+          title,
+          type,
+          options,
+          compositeFields,
+          showWhenQuestionId,
+        }),
+      ),
+    [section.questions],
+  );
+  const questionChoicesKey = useMemo(
+    () =>
+      JSON.stringify(
+        questionChoices.map((question) => ({
+          id: question.id,
+          title: question.title,
+          type: question.type,
+          showWhenQuestionId: question.showWhenQuestionId,
+          options: question.options?.map((option) => [
+            option.id,
+            option.label,
+            option.value,
+          ]),
+          compositeFields: question.compositeFields?.map((field) => ({
+            id: field.id,
+            label: field.label,
+            type: field.type,
+            options: field.options?.map((option) => [
+              option.id,
+              option.label,
+              option.value,
+            ]),
+          })),
+        })),
+      ),
+    [questionChoices],
+  );
 
   useEffect(() => {
     if (
@@ -70,7 +111,7 @@ export default function SectionCard({ section, dragHandle }: Props) {
       return;
     }
 
-    updateSectionMutation.mutate({
+    updateSection({
       id: section.id,
       data: {
         title: debouncedTitle,
@@ -83,7 +124,7 @@ export default function SectionCard({ section, dragHandle }: Props) {
     section.id,
     section.title,
     section.description,
-    updateSectionMutation,
+    updateSection,
   ]);
 
   function handleDragEnd(event: DragEndEvent) {
@@ -196,7 +237,8 @@ export default function SectionCard({ section, dragHandle }: Props) {
               <SortableQuestion
                 key={question.id}
                 question={question}
-                questions={section.questions}
+                questions={questionChoices}
+                questionChoicesKey={questionChoicesKey}
               />
             ))}
           </SortableContext>

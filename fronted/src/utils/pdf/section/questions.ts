@@ -1,4 +1,4 @@
-import jsPDF from "jspdf";
+import type jsPDF from "jspdf";
 import type {
   ChoiceQuestionSummary,
   CompositeFieldBaseSummary,
@@ -6,6 +6,7 @@ import type {
   MatrixQuestionSummary,
   QuestionSummary,
 } from "../../../types/report";
+import { formatInterviewNumber } from "../../formatInterviewNumber";
 
 const PAGE_HEIGHT = 297;
 
@@ -293,13 +294,9 @@ function isCompositeChoiceValue(
 function isChoiceQuestion(
   question: QuestionSummary,
 ): question is ChoiceQuestionSummary {
-  return [
-    "RADIO",
-    "CHECKBOX",
-    "SELECT",
-    "MULTISELECT",
-    "SCALE",
-  ].includes(question.type);
+  return ["RADIO", "CHECKBOX", "SELECT", "MULTISELECT", "SCALE"].includes(
+    question.type,
+  );
 }
 
 function drawCompositeOptions(
@@ -327,13 +324,7 @@ function drawCompositeOptions(
       y = TOP_MARGIN;
     }
 
-    y = drawPercentageRow(
-      doc,
-      y,
-      item.value,
-      item.count,
-      total,
-    );
+    y = drawPercentageRow(doc, y, item.value, item.count, total);
   });
 
   return y + 6;
@@ -446,11 +437,10 @@ function drawComposite(
     if (fieldType === "NUMBER") {
       y = drawCompositeNumber(doc, y, field);
     } else if (
-
-    /*
-     * SELECT / RADIO / SCALE /
-     * CHECKBOX / MULTISELECT
-     */
+      /*
+       * SELECT / RADIO / SCALE /
+       * CHECKBOX / MULTISELECT
+       */
       fieldType === "SELECT" ||
       fieldType === "RADIO" ||
       fieldType === "SCALE" ||
@@ -459,10 +449,9 @@ function drawComposite(
     ) {
       y = drawCompositeOptions(doc, y, field);
     } else {
-
-    /*
-     * TEXT / EMAIL / DATE / OTROS
-     */
+      /*
+       * TEXT / EMAIL / DATE / OTROS
+       */
       y = drawCompositeText(doc, y, field);
     }
 
@@ -506,8 +495,7 @@ function drawRepeatableComposite(
   const tableX = MARGIN_X + 4;
   const tableWidth = CONTENT_WIDTH - 8;
   const numberColumnWidth = 12;
-  const fieldColumnWidth =
-    (tableWidth - numberColumnWidth) / fields.length;
+  const fieldColumnWidth = (tableWidth - numberColumnWidth) / fields.length;
   const pageBottom = PAGE_HEIGHT - BOTTOM_MARGIN;
   const headers = ["#", ...fields.map((field) => field.label)];
 
@@ -545,7 +533,9 @@ function drawRepeatableComposite(
     doc.setFont("helvetica", "bold");
     doc.setFontSize(10);
     doc.setTextColor(...PURPLE);
-    const interviewLabel = `Entrevista N.º ${response.interviewNumber ?? "sin número"}`;
+    const interviewLabel = `Entrevista N.º ${
+      formatInterviewNumber(response.interviewNumber) || "sin número"
+    }`;
     doc.text(interviewLabel, tableX, y);
     y += 6;
 
@@ -562,7 +552,8 @@ function drawRepeatableComposite(
           (index === 0 ? numberColumnWidth : fieldColumnWidth) - 4,
         ),
       );
-      const rowHeight = Math.max(...lines.map((cellLines) => cellLines.length), 1) * 4 + 4;
+      const rowHeight =
+        Math.max(...lines.map((cellLines) => cellLines.length), 1) * 4 + 4;
 
       if (y + rowHeight > pageBottom) {
         y = drawNewPage(doc, title);

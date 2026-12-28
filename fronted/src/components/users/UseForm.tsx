@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { Box, Button, MenuItem, Stack, TextField } from "@mui/material";
 
@@ -28,6 +28,28 @@ const fieldSx = {
   },
 };
 
+function getApiErrorMessage(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null || !("response" in error)) {
+    return undefined;
+  }
+
+  const response = error.response;
+  if (
+    typeof response !== "object" ||
+    response === null ||
+    !("data" in response)
+  ) {
+    return undefined;
+  }
+
+  const data = response.data;
+  if (typeof data !== "object" || data === null || !("message" in data)) {
+    return undefined;
+  }
+
+  return typeof data.message === "string" ? data.message : undefined;
+}
+
 export default function UserForm({
   user,
   loading = false,
@@ -45,24 +67,6 @@ export default function UserForm({
       ? (user.role as CreateUserData["role"])
       : "INTERVIEWER",
   );
-
-  useEffect(() => {
-    if (user) {
-      setFirstName(user.firstName);
-      setLastName(user.lastName);
-      setEmail(user.email);
-      setPassword("");
-      if (user.role !== "ADMIN") {
-        setRole(user.role as CreateUserData["role"]);
-      }
-    } else {
-      setFirstName("");
-      setLastName("");
-      setEmail("");
-      setPassword("");
-      setRole("INTERVIEWER");
-    }
-  }, [user]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -88,8 +92,12 @@ export default function UserForm({
       );
 
       onCancel();
-    } catch (error: any) {
-      const msg = error?.response?.data?.message || (isEditing ? "Error al actualizar el usuario" : "Error al crear el usuario");
+    } catch (error: unknown) {
+      const msg =
+        getApiErrorMessage(error) ??
+        (isEditing
+          ? "Error al actualizar el usuario"
+          : "Error al crear el usuario");
       toast.error(msg);
     }
   };
@@ -143,11 +151,7 @@ export default function UserForm({
 
         {/* CONTRASEÑA */}
         <TextField
-          label={
-            isEditing
-              ? "Nueva contraseña (opcional)"
-              : "Contraseña"
-          }
+          label={isEditing ? "Nueva contraseña (opcional)" : "Contraseña"}
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
@@ -166,9 +170,7 @@ export default function UserForm({
           select
           label="Rol"
           value={role}
-          onChange={(e) =>
-            setRole(e.target.value as CreateUserData["role"])
-          }
+          onChange={(e) => setRole(e.target.value as CreateUserData["role"])}
           fullWidth
           sx={fieldSx}
         >
@@ -223,8 +225,8 @@ export default function UserForm({
             {loading
               ? "Guardando..."
               : isEditing
-                ? "Guardar cambios"
-                : "Crear usuario"}
+              ? "Guardar cambios"
+              : "Crear usuario"}
           </Button>
         </Stack>
       </Stack>

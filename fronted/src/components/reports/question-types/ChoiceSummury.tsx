@@ -1,9 +1,18 @@
-import { Typography, Stack, LinearProgress, Box, Chip } from "@mui/material";
+import { lazy, Suspense } from "react";
+import {
+  Typography,
+  Stack,
+  LinearProgress,
+  Box,
+  Chip,
+  CircularProgress,
+} from "@mui/material";
 
 import ReportCard from "../ReportCard";
-import PieAnswersChart from "../charts/PieAnswersChart";
 import { COLORS } from "../charts/reportColors";
 import type { ChoiceQuestionSummary } from "../../../types/report";
+
+const PieAnswersChart = lazy(() => import("../charts/PieAnswersChart"));
 
 interface Props {
   question: ChoiceQuestionSummary;
@@ -30,9 +39,25 @@ export default function ChoiceSummary({ question }: Props) {
       </Stack>
 
       {question.answers.length > 1 && (
-        <Box mb={4}>
-          <PieAnswersChart data={question.answers} />
-        </Box>
+        <Suspense
+          fallback={
+            <Box
+              mb={4}
+              sx={{
+                height: { xs: 220, sm: 280 },
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <CircularProgress />
+            </Box>
+          }
+        >
+          <Box mb={4}>
+            <PieAnswersChart data={question.answers} />
+          </Box>
+        </Suspense>
       )}
 
       <Stack spacing={3}>

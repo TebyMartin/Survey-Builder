@@ -7,13 +7,14 @@ import {
   TextField,
   IconButton,
   FormControlLabel,
+  Typography,
 } from "@mui/material";
 import { Tooltip } from "@mui/material";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 import DeleteIcon from "@mui/icons-material/Delete";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { useUpdateQuestion } from "../../hooks/useUpdateQuestion";
 import { useDeleteQuestion } from "../../hooks/useDeleteQuestion";
@@ -26,7 +27,15 @@ import type { SvgIconProps } from "@mui/material";
 
 interface Props {
   question: Question;
-  questions?: Question[];
+  questions?: Pick<
+    Question,
+    | "id"
+    | "title"
+    | "type"
+    | "options"
+    | "compositeFields"
+    | "showWhenQuestionId"
+  >[];
   dragHandle?: SvgIconProps;
 }
 
@@ -113,6 +122,26 @@ const questionTypes = [
   },
 ];
 
+function wouldCreateConditionCycle(
+  questionId: string,
+  candidateId: string,
+  questions: Pick<Question, "id" | "showWhenQuestionId">[],
+) {
+  const parentById = new Map(
+    questions.map((question) => [question.id, question.showWhenQuestionId]),
+  );
+  const visited = new Set<string>();
+  let parentId: string | null | undefined = candidateId;
+
+  while (parentId) {
+    if (parentId === questionId || visited.has(parentId)) return true;
+    visited.add(parentId);
+    parentId = parentById.get(parentId);
+  }
+
+  return false;
+}
+
 export default function QuestionCard({
   question,
   questions = [],
@@ -120,20 +149,30 @@ export default function QuestionCard({
 }: Props) {
   const [title, setTitle] = useState(question.title);
   const [description, setDescription] = useState(question.description || "");
-  const [showWhenQuestionId, setShowWhenQuestionId] = useState(
-    question.showWhenQuestionId || "",
-  );
+  const showWhenQuestionId = question.showWhenQuestionId || "";
+  const showWhenValue = question.showWhenValue || "";
+  const selectedSourceIsCircular =
+    showWhenQuestionId !== "" &&
+    wouldCreateConditionCycle(question.id, showWhenQuestionId, questions);
 
-  const [showWhenValue, setShowWhenValue] = useState(
-    question.showWhenValue || "",
-  );
   const debouncedTitle = useDebounce(title, 500);
+  const debouncedDescription = useDebounce(description, 500);
 
   const { mutate: updateQuestion } = useUpdateQuestion();
   const deleteMutation = useDeleteQuestion();
-  console.log(deleteMutation);
 
   const duplicateMutation = useDuplicateQuestion();
+  const handleCompositeFieldsChange = useCallback(
+    (fields: NonNullable<Question["compositeFields"]>) => {
+      updateQuestion({
+        id: question.id,
+        data: {
+          compositeFields: fields,
+        },
+      });
+    },
+    [question.id, updateQuestion],
+  );
 
   useEffect(() => {
     if (debouncedTitle === question.title) return;
@@ -145,6 +184,17 @@ export default function QuestionCard({
       },
     });
   }, [debouncedTitle, question.id, question.title, updateQuestion]);
+
+  useEffect(() => {
+    if (debouncedDescription === (question.description || "")) return;
+
+    updateQuestion({
+      id: question.id,
+      data: {
+        description: debouncedDescription,
+      },
+    });
+  }, [debouncedDescription, question.description, question.id, updateQuestion]);
 
   return (
     <Card
@@ -163,18 +213,7 @@ export default function QuestionCard({
           />
           <TextField
             value={description}
-            onChange={(e) => {
-              const value = e.target.value;
-
-              setDescription(value);
-
-              updateQuestion({
-                id: question.id,
-                data: {
-                  description: value,
-                },
-              });
-            }}
+            onChange={(e) => setDescription(e.target.value)}
             label="Subpregunta o indicaciones"
             placeholder="Escribí una aclaración o indicación..."
             multiline
@@ -245,25 +284,14 @@ export default function QuestionCard({
                 label="Mostrar los campos como una tabla con filas repetibles"
               />
               <CompositeFieldEditor
+                key={JSON.stringify(question.compositeFields ?? [])}
                 fields={question.compositeFields ?? []}
-                onChange={(fields) => {
-                  const fieldsToSave = fields.map((field) => ({
-                    ...field,
-                    required: question.isRepeatable ? false : true,
-                  }));
-
-                  updateQuestion({
-                    id: question.id,
-                    data: {
-                      compositeFields: fieldsToSave,
-                    },
-                  });
-                }}
+                onChange={handleCompositeFieldsChange}
               />
             </Stack>
           )}
 
-          {questions.length > 1 && (
+          {(questions.length > 1 || showWhenQuestionId !== "") && (
             <Card
               variant="outlined"
               sx={{
@@ -279,8 +307,6 @@ export default function QuestionCard({
                   onChange={(e) => {
                     const value = e.target.value;
 
-                    setShowWhenQuestionId(value);
-
                     updateQuestion({
                       id: question.id,
                       data: {
@@ -289,19 +315,35 @@ export default function QuestionCard({
                       },
                     });
 
-                    setShowWhenValue("");
                   }}
                   fullWidth
                 >
                   <MenuItem value="">Siempre visible</MenuItem>
 
                   {questions
-                    .filter((q) => q.id !== question.id)
+                    .filter(
+                      (candidate) =>
+                        candidate.id !== question.id &&
+                        !wouldCreateConditionCycle(
+                          question.id,
+                          candidate.id,
+                          questions,
+                        ),
+                    )
                     .map((q) => (
                       <MenuItem key={q.id} value={q.id}>
                         {q.title}
                       </MenuItem>
                     ))}
+                  {showWhenQuestionId &&
+                    (!questions.some((q) => q.id === showWhenQuestionId) ||
+                      selectedSourceIsCircular) && (
+                      <MenuItem value={showWhenQuestionId} disabled>
+                        {selectedSourceIsCircular
+                          ? "Referencia circular inválida"
+                          : "Pregunta de origen no disponible"}
+                      </MenuItem>
+                    )}
                 </TextField>
 
                 {showWhenQuestionId &&
@@ -309,29 +351,65 @@ export default function QuestionCard({
                     const controllingQuestion = questions.find(
                       (q) => q.id === showWhenQuestionId,
                     );
+                    if (!controllingQuestion) {
+                      return (
+                        <Typography color="error" variant="body2">
+                          La pregunta de origen ya no existe en esta sección.
+                          Elegí otra pregunta o seleccioná “Siempre visible”.
+                        </Typography>
+                      );
+                    }
+                    if (selectedSourceIsCircular) {
+                      return (
+                        <Typography color="error" variant="body2">
+                          Esta condición contiene una referencia circular.
+                          Elegí otra pregunta o seleccioná “Siempre visible”.
+                        </Typography>
+                      );
+                    }
 
-                    const optionTypes = [
-                      "RADIO",
-                      "SELECT",
-                      "CHECKBOX",
-                      "MULTISELECT",
-                      "NPS",
-                    ];
+                    const conditionalOptions =
+                      controllingQuestion?.type === "NPS"
+                        ? Array.from({ length: 11 }, (_, value) => ({
+                            id: String(value),
+                            value: String(value),
+                            aliases: [],
+                            label: String(value),
+                          }))
+                        : controllingQuestion?.type === "COMPOSITE"
+                        ? (controllingQuestion.compositeFields ?? []).flatMap(
+                            (field) =>
+                              (field.options ?? []).map((option) => ({
+                                id: `${field.id}-${option.id}`,
+                                value: option.id ?? option.value ?? "",
+                                aliases: option.value ? [option.value] : [],
+                                label: `${field.label}: ${option.label}`,
+                              })),
+                          )
+                        : (controllingQuestion?.options ?? []).map(
+                            (option) => ({
+                              id: option.id,
+                              value: option.id,
+                              aliases: option.value ? [option.value] : [],
+                              label: option.label,
+                            }),
+                          );
+                    const selectedOption = conditionalOptions.find(
+                      (option) =>
+                        option.value === showWhenValue ||
+                        option.id === showWhenValue ||
+                        option.aliases.includes(showWhenValue) ||
+                        option.label === showWhenValue,
+                    );
 
-                    const isOptionQuestion =
-                      controllingQuestion &&
-                      optionTypes.includes(controllingQuestion.type);
-
-                    if (isOptionQuestion) {
+                    if (conditionalOptions.length > 0) {
                       return (
                         <TextField
                           select
                           label="Cuando la respuesta sea..."
-                          value={showWhenValue}
+                          value={selectedOption?.value ?? showWhenValue}
                           onChange={(e) => {
                             const value = e.target.value;
-
-                            setShowWhenValue(value);
 
                             updateQuestion({
                               id: question.id,
@@ -343,11 +421,16 @@ export default function QuestionCard({
                           }}
                           fullWidth
                         >
-                          {controllingQuestion.options?.map((option) => (
-                            <MenuItem key={option.id} value={option.id}>
+                          {conditionalOptions.map((option) => (
+                            <MenuItem key={option.id} value={option.value}>
                               {option.label}
                             </MenuItem>
                           ))}
+                          {showWhenValue && !selectedOption && (
+                            <MenuItem value={showWhenValue} disabled>
+                              Valor de respuesta no disponible
+                            </MenuItem>
+                          )}
                         </TextField>
                       );
                     }
@@ -358,8 +441,6 @@ export default function QuestionCard({
                         value={showWhenValue}
                         onChange={(e) => {
                           const value = e.target.value;
-
-                          setShowWhenValue(value);
 
                           updateQuestion({
                             id: question.id,

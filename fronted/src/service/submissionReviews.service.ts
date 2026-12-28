@@ -1,8 +1,18 @@
 import api from "../api/axios";
-import type { SubmissionForReview, SubmissionReview } from "../types/submissionReview";
+import type {
+  SubmissionForReview,
+  SubmissionReview,
+} from "../types/submissionReview";
 
-export async function getSubmissionsForReview(): Promise<SubmissionForReview[]> {
+export async function getSubmissionsForReview(): Promise<
+  SubmissionForReview[]
+> {
   const { data } = await api.get<SubmissionForReview[]>("/submissions/reviews");
+  return data;
+}
+
+export async function getAdminSubmissions(): Promise<SubmissionForReview[]> {
+  const { data } = await api.get<SubmissionForReview[]>("/submissions/admin");
   return data;
 }
 

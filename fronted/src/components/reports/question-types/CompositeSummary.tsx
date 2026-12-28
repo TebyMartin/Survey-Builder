@@ -17,6 +17,7 @@ import {
 } from "@mui/material";
 
 import type { CompositeQuestionSummary } from "../../../types/report";
+import { formatInterviewNumber } from "../../../utils/formatInterviewNumber";
 
 interface Props {
   question: CompositeQuestionSummary;
@@ -28,9 +29,7 @@ interface CompositeChoiceValue {
   percentage?: number;
 }
 
-function isCompositeChoiceValue(
-  value: unknown,
-): value is CompositeChoiceValue {
+function isCompositeChoiceValue(value: unknown): value is CompositeChoiceValue {
   return (
     typeof value === "object" &&
     value !== null &&
@@ -57,8 +56,14 @@ export default function CompositeSummary({ question }: Props) {
           <Stack spacing={3}>
             {(question.responses ?? []).map((response, responseIndex) => (
               <Box key={`${response.interviewNumber}-${responseIndex}`}>
-                <Typography variant="subtitle1" fontWeight="bold" sx={{ mb: 1 }}>
-                  Entrevista N.º {response.interviewNumber ?? "sin número"}
+                <Typography
+                  variant="subtitle1"
+                  fontWeight="bold"
+                  sx={{ mb: 1 }}
+                >
+                  Entrevista N.º{" "}
+                  {formatInterviewNumber(response.interviewNumber) ||
+                    "sin número"}
                 </Typography>
                 <TableContainer component={Paper} variant="outlined">
                   <Table size="small">
@@ -381,28 +386,27 @@ export default function CompositeSummary({ question }: Props) {
                     ) ? (
                       values
                         .filter(
-                          (value): value is string =>
-                            typeof value === "string",
+                          (value): value is string => typeof value === "string",
                         )
                         .map((value, index) => (
-                        <Box
-                          key={`${value}-${index}`}
-                          sx={{
-                            p: 2,
-                            bgcolor: "grey.100",
-                            borderRadius: 2,
-                          }}
-                        >
-                          <Typography
-                            variant="body2"
+                          <Box
+                            key={`${value}-${index}`}
                             sx={{
-                              whiteSpace: "pre-wrap",
-                              wordBreak: "break-word",
+                              p: 2,
+                              bgcolor: "grey.100",
+                              borderRadius: 2,
                             }}
                           >
-                            {value}
-                          </Typography>
-                        </Box>
+                            <Typography
+                              variant="body2"
+                              sx={{
+                                whiteSpace: "pre-wrap",
+                                wordBreak: "break-word",
+                              }}
+                            >
+                              {value}
+                            </Typography>
+                          </Box>
                         ))
                     ) : (
                       <Typography variant="body2" color="text.secondary">
@@ -423,20 +427,19 @@ export default function CompositeSummary({ question }: Props) {
                     ) ? (
                       values
                         .filter(
-                          (value): value is string =>
-                            typeof value === "string",
+                          (value): value is string => typeof value === "string",
                         )
                         .map((value, index) => (
-                        <Box
-                          key={`${value}-${index}`}
-                          sx={{
-                            p: 1.5,
-                            bgcolor: "grey.100",
-                            borderRadius: 2,
-                          }}
-                        >
-                          <Typography variant="body2">{value}</Typography>
-                        </Box>
+                          <Box
+                            key={`${value}-${index}`}
+                            sx={{
+                              p: 1.5,
+                              bgcolor: "grey.100",
+                              borderRadius: 2,
+                            }}
+                          >
+                            <Typography variant="body2">{value}</Typography>
+                          </Box>
                         ))
                     ) : (
                       <Typography variant="body2" color="text.secondary">

@@ -1,6 +1,6 @@
 import { Box, CircularProgress, Typography } from "@mui/material";
 import { useParams } from "react-router-dom";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import BuilderHeader from "../../components/builder/BuilderHeader";
 import BuilderToolbar from "../../components/builder/BuilderToolbar";
@@ -17,7 +17,6 @@ import SortableSection from "../../components/builder/SortableSection";
 
 import { useReorderSections } from "../../hooks/useReorderSections";
 import { useBuilder } from "../../hooks/useBuilder";
-import type { Section } from "../../types/builder";
 
 export default function SurveyBuilder() {
   const { id } = useParams();
@@ -31,10 +30,24 @@ export default function SurveyBuilder() {
 
 function SurveyBuilderContent({ id }: { id: string }) {
   const { data, isLoading } = useBuilder(id);
-  const [reorderedSections, setReorderedSections] = useState<Section[] | null>(
+  const [reorderedSectionIds, setReorderedSectionIds] = useState<string[] | null>(
     null,
   );
-  const sections = reorderedSections ?? data?.sections ?? [];
+  const sections = useMemo(() => {
+    const serverSections = data?.sections ?? [];
+    if (!reorderedSectionIds) return serverSections;
+
+    const positionById = new Map(
+      reorderedSectionIds.map((sectionId, index) => [sectionId, index]),
+    );
+    return [...serverSections].sort((left, right) => {
+      const leftPosition =
+        positionById.get(left.id) ?? reorderedSectionIds.length + left.order;
+      const rightPosition =
+        positionById.get(right.id) ?? reorderedSectionIds.length + right.order;
+      return leftPosition - rightPosition;
+    });
+  }, [data?.sections, reorderedSectionIds]);
   const reorderMutation = useReorderSections();
 
   if (isLoading) {
@@ -59,13 +72,18 @@ function SurveyBuilderContent({ id }: { id: string }) {
 
     const reordered = arrayMove(sections, oldIndex, newIndex);
 
-    setReorderedSections(reordered);
+    const previousOrder = sections.map((section) => section.id);
+    const reorderedIds = reordered.map((section) => section.id);
+    setReorderedSectionIds(reorderedIds);
 
     reorderMutation.mutate(
-      reordered.map((section, index) => ({
-        id: section.id,
+      reorderedIds.map((sectionId, index) => ({
+        id: sectionId,
         order: index,
       })),
+      {
+        onError: () => setReorderedSectionIds(previousOrder),
+      },
     );
   }
   return (

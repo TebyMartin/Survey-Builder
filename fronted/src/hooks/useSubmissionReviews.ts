@@ -1,14 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   approveSubmissionReview,
+  getAdminSubmissions,
   getSubmissionsForReview,
   requestSubmissionReview,
 } from "../service/submissionReviews.service";
 
-export function useSubmissionsForReview() {
+export function useSubmissionsForReview(enabled = true) {
   return useQuery({
     queryKey: ["submission-reviews"],
     queryFn: getSubmissionsForReview,
+    enabled,
+  });
+}
+
+export function useAdminSubmissions(enabled = true) {
+  return useQuery({
+    queryKey: ["admin-interviews"],
+    queryFn: getAdminSubmissions,
+    enabled,
   });
 }
 

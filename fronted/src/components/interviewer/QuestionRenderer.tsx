@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { MenuItem, TextField, Typography } from "@mui/material";
 import { RadioGroup, FormControlLabel, Radio } from "@mui/material";
 import { Checkbox } from "@mui/material";
@@ -12,13 +13,19 @@ interface Props {
   question: SurveyQuestion;
   value: unknown;
   onChange: (questionId: string, value: unknown) => void;
+  showTitle?: boolean;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export default function QuestionRenderer({ question, value, onChange }: Props) {
+function QuestionRenderer({
+  question,
+  value,
+  onChange,
+  showTitle = true,
+}: Props) {
   const inputValue =
     typeof value === "string" || typeof value === "number" ? value : "";
   const valueRecord = isRecord(value) ? value : {};
@@ -28,7 +35,7 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
       return (
         <TextField
           fullWidth
-          label={question.title}
+          label={showTitle ? question.title : undefined}
           placeholder={question.placeholder}
           required={question.required}
           value={inputValue}
@@ -41,7 +48,7 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
         <TextField
           fullWidth
           type="number"
-          label={question.title}
+          label={showTitle ? question.title : undefined}
           required={question.required}
           value={inputValue}
           onChange={(e) => onChange(question.id, Number(e.target.value))}
@@ -54,7 +61,7 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
           fullWidth
           multiline
           rows={4}
-          label={question.title}
+          label={showTitle ? question.title : undefined}
           placeholder={question.placeholder}
           required={question.required}
           value={inputValue}
@@ -67,7 +74,7 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
         <TextField
           fullWidth
           type="email"
-          label={question.title}
+          label={showTitle ? question.title : undefined}
           value={inputValue}
           onChange={(e) => onChange(question.id, e.target.value)}
         />
@@ -78,7 +85,7 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
         <TextField
           fullWidth
           type="tel"
-          label={question.title}
+          label={showTitle ? question.title : undefined}
           value={inputValue}
           onChange={(e) => onChange(question.id, e.target.value)}
         />
@@ -89,7 +96,7 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
         <TextField
           fullWidth
           type="date"
-          label={question.title}
+          label={showTitle ? question.title : undefined}
           value={inputValue}
           InputLabelProps={{
             shrink: true,
@@ -101,7 +108,7 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
     case "RADIO":
       return (
         <>
-          <Typography mb={1}>{question.title}</Typography>
+          {showTitle && <Typography mb={1}>{question.title}</Typography>}
 
           <RadioGroup
             value={value ?? ""}
@@ -130,7 +137,7 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
 
       return (
         <>
-          <Typography mb={1}>{question.title}</Typography>
+          {showTitle && <Typography mb={1}>{question.title}</Typography>}
 
           {question.options?.map((option) => {
             const checked = selectedOptions.includes(option.id);
@@ -192,7 +199,7 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
         <TextField
           select
           fullWidth
-          label={question.title}
+          label={showTitle ? question.title : undefined}
           value={value ?? ""}
           onChange={(e) => onChange(question.id, e.target.value)}
         >
@@ -207,7 +214,7 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
     case "SCALE":
       return (
         <>
-          <Typography mb={1}>{question.title}</Typography>
+          {showTitle && <Typography mb={1}>{question.title}</Typography>}
 
           <Rating
             value={typeof value === "number" ? value : 0}
@@ -219,7 +226,7 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
     case "NPS":
       return (
         <>
-          <Typography mb={2}>{question.title}</Typography>
+          {showTitle && <Typography mb={2}>{question.title}</Typography>}
 
           <Stack direction="row" spacing={1} flexWrap="wrap">
             {Array.from({ length: 11 }, (_, i) => (
@@ -240,7 +247,7 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
         <TextField
           fullWidth
           type="time"
-          label={question.title}
+          label={showTitle ? question.title : undefined}
           value={value || ""}
           InputLabelProps={{
             shrink: true,
@@ -254,7 +261,7 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
         <TextField
           fullWidth
           type="datetime-local"
-          label={question.title}
+          label={showTitle ? question.title : undefined}
           value={value || ""}
           InputLabelProps={{
             shrink: true,
@@ -284,7 +291,7 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
     case "MATRIX":
       return (
         <Stack spacing={2}>
-          <Typography>{question.title}</Typography>
+          {showTitle && <Typography>{question.title}</Typography>}
 
           {question.matrixRows?.map((row) => (
             <Box
@@ -323,7 +330,9 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
       if (question.isRepeatable) {
         return (
           <Stack spacing={2}>
-            <Typography fontWeight="bold">{question.title}</Typography>
+            {showTitle && (
+              <Typography fontWeight="bold">{question.title}</Typography>
+            )}
             <RepeatableCompositeTable
               fields={question.compositeFields ?? []}
               value={valueRecord}
@@ -335,7 +344,9 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
 
       return (
         <Stack spacing={2}>
-          <Typography fontWeight="bold">{question.title}</Typography>
+          {showTitle && (
+            <Typography fontWeight="bold">{question.title}</Typography>
+          )}
 
           {question.compositeFields?.map((field) => {
             console.log("🟢 CAMPO COMPOSITE:", field);
@@ -689,3 +700,5 @@ export default function QuestionRenderer({ question, value, onChange }: Props) {
       return <div>Tipo "{question.type}" todavía no implementado.</div>;
   }
 }
+
+export default memo(QuestionRenderer);

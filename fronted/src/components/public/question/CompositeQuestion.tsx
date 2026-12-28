@@ -49,6 +49,11 @@ export default function CompositeQuestion({
     return (
       <Stack spacing={2}>
         <Typography fontWeight="bold">{question.title}</Typography>
+        {question.description && (
+          <Typography variant="body2" color="text.secondary">
+            {question.description}
+          </Typography>
+        )}
         <RepeatableCompositeTable
           fields={question.compositeFields ?? []}
           value={values}
@@ -62,6 +67,11 @@ export default function CompositeQuestion({
   return (
     <Stack spacing={2}>
       <Typography fontWeight="bold">{question.title}</Typography>
+      {question.description && (
+        <Typography variant="body2" color="text.secondary">
+          {question.description}
+        </Typography>
+      )}
 
       {question.compositeFields?.map((field) => {
         const fieldValue = values[field.id] ?? "";

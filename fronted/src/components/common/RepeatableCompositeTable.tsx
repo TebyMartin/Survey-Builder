@@ -1,8 +1,12 @@
 import {
   Box,
   Button,
+  Checkbox,
+  FormControlLabel,
   IconButton,
+  ListItemText,
   MenuItem,
+  OutlinedInput,
   Paper,
   Table,
   TableBody,
@@ -10,6 +14,8 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  Select,
+  Stack,
   TextField,
   Typography,
 } from "@mui/material";
@@ -26,6 +32,25 @@ interface Props {
 
 function getFieldValues(value: unknown): string[] {
   return Array.isArray(value) ? value.map((item) => String(item ?? "")) : [];
+}
+
+function getSelectedOptions(value: string): string[] {
+  if (!value) return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (Array.isArray(parsed)) return parsed.map(String);
+    if (
+      typeof parsed === "object" &&
+      parsed !== null &&
+      "options" in parsed &&
+      Array.isArray(parsed.options)
+    ) {
+      return parsed.options.map(String);
+    }
+  } catch {
+    return [value];
+  }
+  return [];
 }
 
 export default function RepeatableCompositeTable({
@@ -101,64 +126,140 @@ export default function RepeatableCompositeTable({
             {Array.from({ length: rowCount }, (_, rowIndex) => (
               <TableRow key={rowIndex}>
                 <TableCell>{rowIndex + 1}</TableCell>
-                {fields.map((field) => (
-                  <TableCell key={field.id} sx={{ minWidth: 150 }}>
-                    {field.type === "SELECT" || field.type === "RADIO" ? (
-                      <TextField
-                        select
-                        fullWidth
-                        size="small"
-                        value={
-                          getFieldValues(value[field.id ?? ""])[rowIndex] ?? ""
-                        }
-                        onChange={(event) =>
-                          updateCell(
-                            rowIndex,
-                            field.id ?? "",
-                            event.target.value,
-                          )
-                        }
-                      >
-                        <MenuItem value="">—</MenuItem>
-                        {(field.options ?? []).map((option) => (
-                          <MenuItem
-                            key={option.id ?? option.value}
-                            value={option.value}
-                          >
-                            {option.label}
-                          </MenuItem>
-                        ))}
-                      </TextField>
-                    ) : (
-                      <TextField
-                        fullWidth
-                        size="small"
-                        type={
-                          field.type === "NUMBER"
-                            ? "number"
-                            : field.type === "DATE"
+                {fields.map((field) => {
+                  const fieldId = field.id ?? "";
+                  const cellValue =
+                    getFieldValues(value[fieldId])[rowIndex] ?? "";
+                  const selectedOptions = getSelectedOptions(cellValue);
+                  const optionValue = (
+                    option: NonNullable<typeof field.options>[number],
+                  ) => option.value ?? option.id ?? "";
+
+                  return (
+                    <TableCell key={field.id} sx={{ minWidth: 150 }}>
+                      {field.type === "SELECT" || field.type === "RADIO" ? (
+                        <TextField
+                          select
+                          fullWidth
+                          size="small"
+                          value={cellValue}
+                          onChange={(event) =>
+                            updateCell(rowIndex, fieldId, event.target.value)
+                          }
+                        >
+                          <MenuItem value="">—</MenuItem>
+                          {(field.options ?? []).map((option) => (
+                            <MenuItem
+                              key={option.id ?? option.value}
+                              value={optionValue(option)}
+                            >
+                              {option.label}
+                            </MenuItem>
+                          ))}
+                        </TextField>
+                      ) : field.type === "CHECKBOX" ? (
+                        <Stack>
+                          {(field.options ?? []).map((option) => {
+                            const currentValue = optionValue(option);
+                            const checked =
+                              selectedOptions.includes(currentValue);
+                            return (
+                              <FormControlLabel
+                                key={option.id ?? currentValue}
+                                control={
+                                  <Checkbox
+                                    size="small"
+                                    checked={checked}
+                                    onChange={(event) => {
+                                      const next = event.target.checked
+                                        ? [...selectedOptions, currentValue]
+                                        : selectedOptions.filter(
+                                            (item) => item !== currentValue,
+                                          );
+                                      updateCell(
+                                        rowIndex,
+                                        fieldId,
+                                        JSON.stringify(next),
+                                      );
+                                    }}
+                                  />
+                                }
+                                label={option.label}
+                              />
+                            );
+                          })}
+                        </Stack>
+                      ) : field.type === "MULTISELECT" ? (
+                        <Select
+                          multiple
+                          fullWidth
+                          size="small"
+                          value={selectedOptions}
+                          input={<OutlinedInput />}
+                          renderValue={(selected) =>
+                            selected
+                              .map(
+                                (item) =>
+                                  field.options?.find(
+                                    (option) => optionValue(option) === item,
+                                  )?.label ?? item,
+                              )
+                              .join(", ")
+                          }
+                          onChange={(event) =>
+                            updateCell(
+                              rowIndex,
+                              fieldId,
+                              JSON.stringify(event.target.value),
+                            )
+                          }
+                        >
+                          {(field.options ?? []).map((option) => {
+                            const currentValue = optionValue(option);
+                            return (
+                              <MenuItem
+                                key={option.id ?? currentValue}
+                                value={currentValue}
+                              >
+                                <Checkbox
+                                  checked={selectedOptions.includes(
+                                    currentValue,
+                                  )}
+                                />
+                                <ListItemText primary={option.label} />
+                              </MenuItem>
+                            );
+                          })}
+                        </Select>
+                      ) : (
+                        <TextField
+                          fullWidth
+                          size="small"
+                          type={
+                            field.type === "NUMBER"
+                              ? "number"
+                              : field.type === "DATE"
                               ? "date"
                               : field.type === "TIME"
-                                ? "time"
-                                : field.type === "DATETIME"
-                                  ? "datetime-local"
-                                  : field.type === "EMAIL"
-                                    ? "email"
-                                    : field.type === "PHONE"
-                                      ? "tel"
-                                      : "text"
-                        }
-                        multiline={field.type === "LONG_TEXT"}
-                        value={
-                          getFieldValues(value[field.id ?? ""])[rowIndex] ?? ""
-                        }
-                        onChange={(event) =>
-                          updateCell(rowIndex, field.id ?? "", event.target.value)
-                        }
-                      />
-                    )}
-                  </TableCell>
-                ))}
+                              ? "time"
+                              : field.type === "DATETIME"
+                              ? "datetime-local"
+                              : field.type === "EMAIL"
+                              ? "email"
+                              : field.type === "PHONE"
+                              ? "tel"
+                              : "text"
+                          }
+                          multiline={field.type === "LONG_TEXT"}
+                          value={cellValue}
+                          onChange={(event) =>
+                            updateCell(rowIndex, fieldId, event.target.value)
+                          }
+                        />
+                      )}
+                    </TableCell>
+                  );
+                })}
                 <TableCell padding="checkbox">
                   <IconButton
                     aria-label={`Eliminar fila ${rowIndex + 1}`}
